@@ -1,0 +1,9 @@
+{
+  "id": "seshat",
+  "name": "Seshat",
+  "version": "0.1.0",
+  "minAppVersion": "1.5.0",
+  "description": "Personal AI study assistant that turns your vault into an interactive study environment.",
+  "author": "Seshat",
+  "isDesktopOnly": true
+}

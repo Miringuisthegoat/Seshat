@@ -1,0 +1,11 @@
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+node_modules/
+*.log
+.env
+token.txt
+obsidian-plugin/main.js
+test-vault/.obsidian/workspace*.json
+test-vault/.obsidian/plugins/

@@ -1,0 +1,29 @@
+.seshat-view { display: flex; flex-direction: column; gap: var(--size-4-2); padding: var(--size-4-3); height: 100%; }
+.seshat-header { display: flex; align-items: center; justify-content: space-between; }
+.seshat-title { font-size: var(--font-ui-large); font-weight: var(--font-semibold); color: var(--text-normal); }
+.seshat-actions { display: flex; gap: var(--size-2-1); }
+.seshat-status { background: var(--background-secondary); border: 1px solid var(--background-modifier-border); border-radius: var(--radius-m); padding: var(--size-4-2) var(--size-4-3); font-size: var(--font-ui-small); display: flex; flex-direction: column; gap: var(--size-2-2); }
+.seshat-conn { display: flex; align-items: center; gap: var(--size-4-2); font-weight: var(--font-medium); color: var(--text-normal); }
+.seshat-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--text-faint); }
+.seshat-dot.is-online { background: var(--color-green); }
+.seshat-dot.is-offline { background: var(--color-red); }
+.seshat-row { display: flex; justify-content: space-between; gap: var(--size-4-3); }
+.seshat-label { color: var(--text-muted); white-space: nowrap; }
+.seshat-value { color: var(--text-normal); text-align: right; overflow-wrap: anywhere; }
+.seshat-value.is-ok { color: var(--color-green); }
+.seshat-value.is-warn { color: var(--color-orange); }
+.seshat-error { color: var(--text-error); }
+.seshat-hint { color: var(--text-muted); font-size: var(--font-ui-small); }
+.seshat-messages { flex: 1; overflow-y: auto; min-height: 80px; }
+.seshat-empty { color: var(--text-faint); font-size: var(--font-ui-small); padding: var(--size-4-4) var(--size-4-2); }
+.seshat-composer { display: flex; gap: var(--size-4-2); align-items: flex-end; }
+.seshat-input { flex: 1; resize: none; }
+.seshat-send[disabled] { opacity: 0.5; cursor: not-allowed; }
+.seshat-privacy { color: var(--text-muted); font-size: var(--font-ui-small); }
+.seshat-hidden { display: none !important; }
+.seshat-index { background: var(--background-secondary); border: 1px solid var(--background-modifier-border); border-radius: var(--radius-m); padding: var(--size-4-2) var(--size-4-3); font-size: var(--font-ui-small); display: flex; flex-direction: column; gap: var(--size-2-2); }
+.seshat-progress { width: 100%; height: 6px; accent-color: var(--interactive-accent); }
+.seshat-current { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.seshat-current:empty, .seshat-error:empty { display: none; }
+.seshat-index-actions { display: flex; flex-wrap: wrap; gap: var(--size-2-2); }
+.seshat-index-actions button { flex: 1; min-width: 60px; }
