@@ -41,3 +41,66 @@
 .seshat-hit-meta { display: flex; gap: var(--size-2-2); align-items: center; font-size: var(--font-ui-smaller); }
 .seshat-badge { background: var(--background-secondary); border-radius: var(--radius-s); padding: 0 var(--size-2-3); color: var(--text-muted); }
 .seshat-hit-copy { margin-left: auto; color: var(--text-accent); }
+
+/* ---- chat (3d-3) ---- */
+.seshat-panel { background: var(--background-secondary); border: 1px solid var(--background-modifier-border); border-radius: var(--radius-m); font-size: var(--font-ui-small); }
+.seshat-panel-summary { display: flex; align-items: center; gap: var(--size-4-2); padding: var(--size-2-3) var(--size-4-3); cursor: pointer; color: var(--text-normal); overflow: hidden; }
+.seshat-panel-summary > span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.seshat-panel-body { display: flex; flex-direction: column; gap: var(--size-4-2); padding: 0 var(--size-4-2) var(--size-4-2); }
+.seshat-panel-body .seshat-status, .seshat-panel-body .seshat-index { border: none; padding-left: var(--size-2-2); padding-right: var(--size-2-2); background: transparent; }
+.seshat-messages { display: flex; flex-direction: column; gap: var(--size-4-3); padding-right: var(--size-2-2); }
+.seshat-msg { max-width: 100%; }
+.seshat-msg.is-user { align-self: flex-end; background: var(--background-modifier-hover); border-radius: var(--radius-m); padding: var(--size-4-2) var(--size-4-3); max-width: 92%; white-space: pre-wrap; overflow-wrap: anywhere; }
+.seshat-msg.is-assistant { align-self: stretch; }
+.seshat-msg-status { color: var(--text-muted); font-size: var(--font-ui-small); }
+.seshat-msg-status:empty { display: none; }
+.seshat-msg-body { color: var(--text-normal); user-select: text; overflow-wrap: anywhere; }
+.seshat-msg-body.seshat-streaming { white-space: pre-wrap; }
+.seshat-msg-body:empty { display: none; }
+.seshat-msg-body > :first-child { margin-top: 0; }
+.seshat-msg-body > :last-child { margin-bottom: 0; }
+.seshat-msg-body sup a.internal-link { font-size: 0.85em; text-decoration: none; padding: 0 2px; }
+.seshat-msg.is-error .seshat-msg-body { opacity: 0.7; }
+.seshat-chips { display: flex; gap: var(--size-2-2); margin-top: var(--size-2-2); }
+.seshat-sent { color: var(--text-faint); font-size: var(--font-ui-smaller); margin-top: var(--size-2-2); }
+.seshat-sent:empty { display: none; }
+.seshat-sent summary { cursor: pointer; }
+.seshat-sent-list { margin: var(--size-2-2) 0 0; padding-left: var(--size-4-4); }
+.seshat-msg-foot { display: flex; flex-direction: column; gap: var(--size-2-2); margin-top: var(--size-2-3); font-size: var(--font-ui-small); }
+.seshat-msg-foot:empty { display: none; }
+.seshat-sources { display: flex; flex-direction: column; gap: 2px; border-top: 1px solid var(--background-modifier-border); padding-top: var(--size-2-3); }
+.seshat-sources-title { color: var(--text-muted); font-size: var(--font-ui-smaller); text-transform: uppercase; letter-spacing: 0.04em; }
+.seshat-source { color: var(--text-accent); text-decoration: none; overflow-wrap: anywhere; }
+.seshat-source:hover { text-decoration: underline; }
+.seshat-related { color: var(--text-muted); font-size: var(--font-ui-smaller); }
+.seshat-related summary { cursor: pointer; }
+.seshat-related .seshat-source { display: block; }
+.seshat-warning { color: var(--color-orange); font-size: var(--font-ui-smaller); }
+.seshat-meta { display: flex; align-items: center; gap: var(--size-2-3); }
+.seshat-copy { margin-left: auto; }
+.seshat-badge.is-warn { color: var(--color-orange); margin-left: var(--size-2-2); }
+.seshat-link-btn { background: none; box-shadow: none; border: none; color: var(--text-accent); padding: 0; height: auto; cursor: pointer; align-self: flex-start; font-size: var(--font-ui-small); }
+.seshat-link-btn:hover { text-decoration: underline; }
+.seshat-composer { flex-direction: column; align-items: stretch; gap: var(--size-2-3); }
+.seshat-toolbar { display: flex; flex-wrap: wrap; gap: var(--size-2-2); align-items: center; }
+.seshat-select { font-size: var(--font-ui-smaller); max-width: 100%; }
+.seshat-scope-input { font-size: var(--font-ui-smaller); width: 120px; }
+.seshat-note-toggle { display: flex; align-items: center; gap: var(--size-2-2); font-size: var(--font-ui-smaller); color: var(--text-muted); margin-left: auto; }
+.seshat-composer-row { display: flex; gap: var(--size-4-2); align-items: flex-end; }
+.seshat-privacy { font-size: var(--font-ui-smaller); }
+.seshat-privacy:empty { display: none; }
+.seshat-history { background: var(--background-secondary); border: 1px solid var(--background-modifier-border); border-radius: var(--radius-m); padding: var(--size-4-2); display: flex; flex-direction: column; gap: var(--size-2-3); max-height: 45%; overflow: hidden; }
+.seshat-history-search { width: 100%; }
+.seshat-history-list { overflow-y: auto; display: flex; flex-direction: column; gap: var(--size-2-2); }
+.seshat-history-item { display: flex; align-items: center; gap: var(--size-2-2); border-radius: var(--radius-s); padding: var(--size-2-2) var(--size-2-3); }
+.seshat-history-item:hover { background: var(--background-modifier-hover); }
+.seshat-history-item.is-active { background: var(--background-modifier-active-hover); }
+.seshat-history-main { flex: 1; min-width: 0; cursor: pointer; }
+.seshat-history-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-normal); }
+.seshat-prompt-input { width: 100%; margin-bottom: var(--size-4-3); }
+.seshat-quota { border: 1px solid var(--color-orange); border-radius: var(--radius-m); padding: var(--size-4-2) var(--size-4-3); display: flex; flex-direction: column; gap: var(--size-2-2); background: var(--background-secondary); }
+.seshat-quota-title { color: var(--color-orange); font-weight: var(--font-semibold); }
+.seshat-quota-row { display: flex; align-items: center; justify-content: space-between; gap: var(--size-4-2); }
+.seshat-quota-timer { color: var(--text-muted); font-size: var(--font-ui-small); }
+.seshat-retry[disabled] { opacity: 0.5; cursor: not-allowed; }
+.seshat-note-label { max-width: 160px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

@@ -1,5 +1,6 @@
 import { Notice, Plugin, TAbstractFile, TFile, WorkspaceLeaf } from "obsidian";
 import { ApiError, SeshatApi, errorMessage } from "./api/client";
+import { clip } from "./components/chat";
 import { confirmAction } from "./components/ConfirmModal";
 import { Debouncer } from "./vault/debounce";
 import { getVaultPath } from "./vault/vaultPath";
@@ -25,6 +26,24 @@ export default class SeshatPlugin extends Plugin {
       name: "Ask Seshat",
       callback: async () => (await this.activateView())?.focusInput(),
     });
+    this.addCommand({
+      id: "explain-selected",
+      name: "Explain selected text",
+      editorCallback: (editor) => void this.explainSelection(editor.getSelection()),
+    });
+    this.addCommand({
+      id: "summarise-note",
+      name: "Summarise current note",
+      callback: async () =>
+        (await this.activateView())?.ask("Summarise this note: the key ideas, important definitions, and anything I should remember for revision.", { forceNote: true }),
+    });
+    this.registerEvent(
+      this.app.workspace.on("editor-menu", (menu, editor) => {
+        const sel = editor.getSelection();
+        if (!sel.trim()) return;
+        menu.addItem((item) => item.setTitle("Seshat: explain selection").setIcon("book-open").onClick(() => void this.explainSelection(sel)));
+      })
+    );
     this.addCommand({ id: "search-notes", name: "Search notes (local)", callback: () => new SearchModal(this.app, this).open() });
     this.addCommand({ id: "sync-index", name: "Sync index now", callback: () => void this.syncNow() });
     this.addCommand({ id: "rebuild-index", name: "Rebuild index", callback: () => void this.rebuildNow() });
@@ -50,6 +69,17 @@ export default class SeshatPlugin extends Plugin {
 
   vaultPath(): string | null {
     return getVaultPath(this.app);
+  }
+
+  /** The selection is sent as temporary context for this one question; it is never indexed or stored. */
+  private async explainSelection(selection: string) {
+    if (!selection.trim()) return void new Notice("Seshat: select some text first.");
+    const view = await this.activateView();
+    if (!view) return;
+    const flat = selection.replace(/\s+/g, " ").trim();
+    const quoted = flat.length > 160 ? flat.slice(0, 160).trimEnd() + "…" : flat;
+    // The quoted start also helps retrieval find related notes.
+    await view.ask(`Explain this in simple terms: "${quoted}"`, { selected: clip(selection, 50_000) });
   }
 
   private async runAutoSync() {

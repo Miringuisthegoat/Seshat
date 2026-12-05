@@ -12,6 +12,7 @@ from fastapi.middleware.trustedhost import TrustedHostMiddleware
 from fastapi.responses import JSONResponse
 
 from app import __version__
+from app.api import chat as chat_api
 from app.api import embeddings as embeddings_api
 from app.api import index as index_api
 from app.api import providers as providers_api
@@ -21,10 +22,12 @@ from app.core.paths import data_dir as default_data_dir
 from app.embeddings.service import EmbeddingService
 from app.indexing.registry import ManagerRegistry
 from app.providers.base import ProviderError
+from app.rag.chat import ChatService
 from app.rag.retriever import HybridRetriever
 from app.providers.service import ProviderService
 from app.security.auth import load_or_create_token
 from app.security.redact import RedactingFilter, redact
+from app.storage.conversations import ConversationStore
 from app.storage.settings_store import SettingsStore
 
 # Obsidian desktop origin plus local dev origins. No wildcard.
@@ -50,9 +53,11 @@ def create_app(directory: Optional[Path] = None) -> FastAPI:
     app.state.indexes = ManagerRegistry(directory, lambda: app.state.settings, app.state.embeddings)
     app.state.providers = ProviderService(lambda: app.state.settings)
     app.state.retriever = HybridRetriever(lambda: app.state.settings, app.state.embeddings)
+    app.state.conversations = ConversationStore(directory)
+    app.state.chat = ChatService(lambda: app.state.settings, app.state.retriever, app.state.conversations, app.state.providers)
 
     app.add_middleware(
-        CORSMiddleware, allow_origins=ALLOWED_ORIGINS, allow_methods=["GET", "POST", "PUT", "DELETE"],
+        CORSMiddleware, allow_origins=ALLOWED_ORIGINS, allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE"],
         allow_headers=["Authorization", "Content-Type"],
     )
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=ALLOWED_HOSTS)
@@ -90,6 +95,7 @@ def create_app(directory: Optional[Path] = None) -> FastAPI:
     app.include_router(system.router)
     app.include_router(providers_api.router)
     app.include_router(retrieval_api.router)
+    app.include_router(chat_api.router)
     app.include_router(index_api.router)
     app.include_router(embeddings_api.router)
     return app

@@ -9,11 +9,16 @@ Personal AI study assistant for Obsidian. Local Python engine (FastAPI) + Obsidi
 - Phase 2b: optional semantic search: FastEmbed (ONNX, CPU, no PyTorch) + LanceDB. The model is
   downloaded only when you click "Download model" in Seshat settings (after a confirmation dialog).
 - Phase 3a: Gemini and DeepSeek adapters (generate, stream, list models), retries, billing guard,
-  Test connection and model picker in settings. Chat does not use them yet.
+  Test connection and model picker in settings.
 - Phase 3b-1: hybrid retrieval engine (semantic + keyword, rank fusion), folder/tag/course filters,
   `POST /retrieval/search`. Local only, no model call.
-- Phase 3b-2 (this release): "Search notes (local)" command with filters and clickable results; retrieval evaluation script.
-- Next: 3c context and citations, 3d chat API and history, 3e chat UI.
+- Phase 3b-2: "Search notes (local)" command with filters and clickable results; retrieval evaluation script.
+- Phase 3c: context builder with a token budget, citation validation, prompt-injection defence for note content.
+- Phase 3d: chat API (`POST /chat`, `POST /chat/stream` over SSE) and local conversation history.
+- Phase 3e (this release): chat in the Seshat sidebar: streaming answers, clickable citations, conversation history,
+  Vault-only / Extended mode, scope selector, provider and note indicators, rate-limit / quota / balance states with a
+  retry countdown, "Explain selected text" and "Summarise current note".
+- Next: Phase 4 study features (flashcards, quizzes, mock exams, note generation).
 
 ## Engine (Windows)
     scripts\setup_windows.bat        (also run after updating: installs new dependencies)
@@ -80,4 +85,16 @@ not lower MRR or hit@k.
 ## Privacy
 App data lives in `%LOCALAPPDATA%\Seshat\` (never in your vault). The engine binds to 127.0.0.1 only.
 API keys go to Windows Credential Manager, never to settings files, Obsidian data or logs.
-Nothing is sent to any cloud provider unless you approve it, and chat is not wired up until Phase 3d.
+Nothing is sent to any cloud provider unless you approve it (Seshat settings: allowed providers, free-only mode).
+When you ask a question, only the retrieved passages, your question, recent conversation turns and, if you chose them,
+the selected text or open note are sent to the provider. Each answer shows exactly which notes were sent. The full vault never is.
+
+## Using chat (Phase 3e)
+1. Start the engine, open Obsidian, click the book icon (or run **Ask Seshat**). The coloured line at the top expands to show connection, provider and indexing.
+2. In Seshat settings: pick a provider and model, add your API key, tick the provider under allowed providers, then **Sync** the index once.
+3. Type a question and press Enter (Shift+Enter for a new line). Answers stream in; when finished, `[1]`-style links jump to the exact note and heading. Only citations that were really retrieved and still exist are shown.
+4. Controls above the input: **Vault-only** answers only from your notes and says so when they don't cover a question; **Extended knowledge** may add general knowledge in a clearly separate section. **Scope** limits retrieval to the open note's folder, the open note, a course or a tag. **Open note** sends the open note as extra context.
+5. Select text in a note, right-click, **Seshat: explain selection** (or run **Explain selected text**). **Summarise current note** is in the command palette. The selection is temporary context and is never stored or indexed.
+6. History: the clock icon lists conversations for this vault (search, rename, delete, delete all). New conversation: the pen icon. **Stop** cancels a running answer; nothing is saved for a stopped or failed answer.
+
+If streaming cannot connect, Seshat falls back to a standard (non-streaming) request. If a provider needs approval or a key, the error shows an **Open Seshat settings** button. If the provider's rate limit or quota is hit, you get a clear message with a countdown and a **Retry** button when the provider says how long to wait; otherwise it suggests trying later, another model, or an approved fallback provider.
