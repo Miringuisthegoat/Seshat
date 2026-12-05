@@ -125,7 +125,8 @@ class IndexDB:
             rows = self._conn.execute("SELECT target FROM links WHERE src=?", (path,)).fetchall()
         return [r["target"] for r in rows]
 
-    def keyword_search(self, query: str, k: int = 8) -> list[dict[str, Any]]:
+    def keyword_search(self, query: str, k: int = 8, where: Optional[tuple[str, list]] = None) -> list[dict[str, Any]]:
+        """FTS5 OR-query. `where` is a parameterised fragment on alias `c` built by app.rag.filters."""
         tokens = re.findall(r"\w+", query, flags=re.UNICODE)[:12]  # \w only: safe to quote
         if not tokens:
             return []
@@ -134,10 +135,11 @@ class IndexDB:
             "SELECT c.chunk_id, c.path, c.heading, c.heading_path, c.chunk_index, "
             "snippet(chunks_fts, 1, '', '', '…', 24) AS snippet, bm25(chunks_fts, 3.0, 1.0, 0.5) AS score "
             "FROM chunks_fts JOIN chunks c ON c.rid = chunks_fts.rowid "
-            "WHERE chunks_fts MATCH ? ORDER BY score LIMIT ?"
+            "WHERE chunks_fts MATCH ?" + (f" AND {where[0]}" if where and where[0] else "") + " ORDER BY score LIMIT ?"
         )
+        params = [match, *(where[1] if where and where[0] else []), k]
         with self._lock:
-            rows = self._conn.execute(sql, (match, k)).fetchall()
+            rows = self._conn.execute(sql, params).fetchall()
         return [{**dict(r), "score": round(-r["score"], 4)} for r in rows]
 
     # ---- embeddings ---------------------------------------------------
@@ -179,13 +181,21 @@ class IndexDB:
             c.execute("UPDATE chunks SET embedded=0")
             c.execute("DELETE FROM vec_deletes")
 
+    def allowed_chunk_ids(self, where: tuple[str, list]) -> set[str]:
+        if not where[0]:
+            with self._lock:
+                return {r["chunk_id"] for r in self._conn.execute("SELECT chunk_id FROM chunks c").fetchall()}
+        with self._lock:
+            rows = self._conn.execute(f"SELECT c.chunk_id FROM chunks c WHERE {where[0]}", where[1]).fetchall()
+        return {r["chunk_id"] for r in rows}
+
     def chunks_by_ids(self, ids: list[str]) -> dict[str, dict[str, Any]]:
         if not ids:
             return {}
         marks = ",".join("?" * len(ids))
         with self._lock:
             rows = self._conn.execute(
-                f"SELECT chunk_id, path, heading, heading_path, chunk_index, content FROM chunks WHERE chunk_id IN ({marks})", ids
+                f"SELECT chunk_id, path, heading, heading_path, chunk_index, content, tags, modified_at FROM chunks WHERE chunk_id IN ({marks})", ids
             ).fetchall()
         return {r["chunk_id"]: dict(r) for r in rows}
 

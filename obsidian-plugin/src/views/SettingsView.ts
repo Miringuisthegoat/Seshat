@@ -3,7 +3,7 @@ import type SeshatPlugin from "../main";
 import { ApiError, errorMessage } from "../api/client";
 import { confirmAction } from "../components/ConfirmModal";
 import { defaultTokenPath } from "../api/token";
-import type { EmbeddingStatus, EngineSettings, ProviderId, ProviderInfo } from "../types";
+import type { EmbeddingStatus, EngineSettings, ProviderId, ProviderInfo, ProviderModel } from "../types";
 
 const LOOPBACK = /^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?\/?$/;
 
@@ -12,6 +12,7 @@ export class SeshatSettingTab extends PluginSettingTab {
   private pending: Partial<EngineSettings> = {};
   private timer: number | undefined;
   private pollTimer: number | undefined;
+  private modelCache: Partial<Record<ProviderId, ProviderModel[]>> = {};
 
   constructor(app: App, private plugin: SeshatPlugin) {
     super(app, plugin);
@@ -122,10 +123,49 @@ export class SeshatSettingTab extends PluginSettingTab {
           void this.patch({ active_provider: id, fallback_provider: e.fallback_provider === id ? null : e.fallback_provider }, true);
         });
       });
+    const cached = this.modelCache[e.active_provider];
+    const modelSetting = new Setting(el).setName("Model");
+    if (cached && cached.length) {
+      modelSetting.setDesc(`${cached.length} models from ${e.active_provider}. Pricing shown is what Seshat can verify.`);
+      modelSetting.addDropdown((d) => {
+        if (!cached.some((m) => m.id === e.model)) d.addOption(e.model, e.model || "Choose a model");
+        cached.forEach((m) => d.addOption(m.id, `${m.label} (${m.id})${m.pricing === "paid" ? " · paid" : m.pricing === "unknown" ? " · pricing unverified" : ""}`));
+        d.setValue(e.model).onChange((v) => void this.patch({ model: v }, true));
+      });
+    } else {
+      modelSetting.setDesc("Load the model list from the provider (needs an API key; sends no note content), or type an id.");
+      modelSetting.addText((t) => t.setPlaceholder("Model id").setValue(e.model).onChange((v) => this.patchLater({ model: v.trim() })));
+    }
+    modelSetting.addButton((b) =>
+      b.setButtonText("Load models").onClick(async () => {
+        try {
+          const r = await this.plugin.api.providerModels(e.active_provider);
+          this.modelCache[e.active_provider] = r.models;
+          await this.display();
+        } catch (err) {
+          new Notice(`Seshat: ${errorMessage(err)}`);
+        }
+      })
+    );
     new Setting(el)
-      .setName("Model")
-      .setDesc("Model identifier. Model listing from the provider is added with the provider adapters (Phase 3).")
-      .addText((t) => t.setPlaceholder("Model id").setValue(e.model).onChange((v) => this.patchLater({ model: v.trim() })));
+      .setName("Test connection")
+      .setDesc("Checks the API key by listing models. No tokens are used.")
+      .addButton((b) =>
+        b.setButtonText("Test").onClick(async () => {
+          try {
+            const r = await this.plugin.api.testProvider(e.active_provider);
+            new Notice(`Seshat: ${e.active_provider} OK (${r.models_count} models, ${r.latency_ms} ms)`);
+          } catch (err) {
+            new Notice(`Seshat: ${errorMessage(err)}`);
+          }
+        })
+      );
+    if (e.active_provider === "gemini" || e.fallback_provider === "gemini") {
+      new Setting(el)
+        .setName("My Gemini key is from a free-tier project")
+        .setDesc("Gemini does not report per-model pricing. Turn this on only if the key belongs to a Google AI Studio project with no billing account. Otherwise free-only mode blocks Gemini.")
+        .addToggle((t) => t.setValue(e.gemini_free_tier_key).onChange((v) => void this.patch({ gemini_free_tier_key: v }, true)));
+    }
     new Setting(el).setName("Temperature").addSlider((s) =>
       s.setLimits(0, 2, 0.1).setValue(e.temperature).setDynamicTooltip().onChange((v) => this.patchLater({ temperature: v }))
     );
@@ -142,8 +182,14 @@ export class SeshatSettingTab extends PluginSettingTab {
       .addDropdown((d) => {
         d.addOption("", "None");
         providers.filter((p) => p.id !== e.active_provider).forEach((p) => d.addOption(p.id, p.label));
-        d.setValue(e.fallback_provider ?? "").onChange((v) => void this.patch({ fallback_provider: (v || null) as ProviderId | null }));
+        d.setValue(e.fallback_provider ?? "").onChange((v) => void this.patch({ fallback_provider: (v || null) as ProviderId | null }, true));
       });
+    if (e.fallback_provider) {
+      new Setting(el)
+        .setName("Fallback model")
+        .setDesc("Required for the fallback to be used. Subject to the same billing and approval checks.")
+        .addText((t) => t.setPlaceholder("Model id").setValue(e.fallback_model).onChange((v) => this.patchLater({ fallback_model: v.trim() })));
+    }
 
     new Setting(el).setName("Providers allowed to receive note excerpts").setHeading();
     providers.forEach((p) =>
@@ -208,14 +254,14 @@ export class SeshatSettingTab extends PluginSettingTab {
     new Setting(el).setName("Billing protection").setHeading();
     new Setting(el)
       .setName("Free-only mode")
-      .setDesc("Recommended. Blocks any model that is not verified as free.")
+      .setDesc("Recommended. Blocks any provider not verified as free (DeepSeek, and Gemini unless you confirm a free-tier key).")
       .addToggle((t) =>
         t.setValue(e.free_only).onChange(async (v) => {
           if (v) return void this.patch({ free_only: true, paid_requests_approved: false }, true);
           const ok = await confirmAction(
             this.app,
             "Turn off free-only mode?",
-            "Provider pricing is not yet verified in this version. Some models may charge your account. Paid requests still need separate approval.",
+            "DeepSeek is billed per token, and Gemini is treated as paid unless you confirm a free-tier key. Paid requests still need separate approval.",
             "Turn off"
           );
           await this.patch({ free_only: ok ? false : true }, true);
@@ -246,6 +292,14 @@ export class SeshatSettingTab extends PluginSettingTab {
     new Setting(el)
       .setName("Include current note automatically")
       .addToggle((t) => t.setValue(e.include_current_note).onChange((v) => void this.patch({ include_current_note: v })));
+    new Setting(el)
+      .setName("Passages retrieved per question")
+      .setDesc("How many note passages are found locally and used as context.")
+      .addSlider((sl) => sl.setLimits(1, 20, 1).setValue(e.retrieval_top_k).setDynamicTooltip().onChange((v) => this.patchLater({ retrieval_top_k: v })));
+    new Setting(el)
+      .setName("Minimum semantic similarity")
+      .setDesc("0 = off. Drops weak meaning-based matches (keyword matches are unaffected). Not calibrated for your notes yet, so raise it gradually.")
+      .addSlider((sl) => sl.setLimits(0, 0.9, 0.05).setValue(e.retrieval_threshold).setDynamicTooltip().onChange((v) => this.patchLater({ retrieval_threshold: v })));
   }
 
   private renderIndexing(el: HTMLElement) {

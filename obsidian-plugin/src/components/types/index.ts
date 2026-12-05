@@ -22,11 +22,16 @@ export interface EngineSettings {
   max_output_tokens: number;
   streaming: boolean;
   fallback_provider: ProviderId | null;
+  fallback_model: string;
   allowed_providers: ProviderId[];
   free_only: boolean;
   paid_requests_approved: boolean;
+  gemini_free_tier_key: boolean;
   answer_mode: "vault_only" | "extended";
   include_current_note: boolean;
+  retrieval_top_k: number;
+  retrieval_threshold: number;
+  retrieval_candidates: number;
   indexing_enabled: boolean;
   included_folders: string[];
   excluded_folders: string[];
@@ -55,6 +60,7 @@ export interface ProviderInfo {
   label: string;
   implemented: boolean;
   pricing: string;
+  pricing_class: "free" | "paid" | "unknown";
   has_key: boolean;
   key_source: "keyring" | "env" | "none";
   allowed_to_receive_content: boolean;
@@ -91,4 +97,53 @@ export interface EmbeddingStatus {
   enabled: boolean;
   disk_free_gb: number;
   loaded: boolean;
+}
+
+export interface ProviderModel {
+  id: string;
+  label: string;
+  input_token_limit: number | null;
+  output_token_limit: number | null;
+  pricing: "free" | "paid" | "unknown";
+}
+
+export interface ProviderTestResult {
+  ok: boolean;
+  provider: ProviderId;
+  models_count: number;
+  latency_ms: number;
+  generation?: { model: string; text: string; usage: { prompt_tokens: number | null; completion_tokens: number | null }; latency_ms: number };
+}
+
+export interface RetrievalHit {
+  chunk_id: string;
+  path: string;
+  heading: string;
+  heading_path: string;
+  chunk_index: number;
+  preview: string;
+  tags: string[];
+  modified_at: string;
+  score: number;
+  channels: ("semantic" | "keyword")[];
+  semantic_score: number | null;
+  semantic_rank: number | null;
+  keyword_rank: number | null;
+}
+
+export interface RetrievalResponse {
+  mode: "hybrid" | "semantic_only" | "keyword_only";
+  notes: string[];
+  candidates: Record<string, number>;
+  results: RetrievalHit[];
+}
+
+export interface RetrievalQuery {
+  query: string;
+  top_k?: number;
+  threshold?: number;
+  mode?: "hybrid" | "semantic" | "keyword";
+  folders?: string[];
+  tags?: string[];
+  courses?: string[];
 }

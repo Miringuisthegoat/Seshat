@@ -93,3 +93,25 @@ describe("SeshatApi embeddings", () => {
     expect(JSON.parse(seen.body)).toEqual({ confirm: true });
   });
 });
+
+describe("provider endpoints", () => {
+  it("calls models and test endpoints with the expected shapes", async () => {
+    const seen: any[] = [];
+    const api = new SeshatApi(cfg(tokenFile()), async (p) => (seen.push(p), { status: 200, json: { ok: 1 }, text: "" } as any));
+    await api.providerModels("gemini");
+    await api.testProvider("deepseek", "m1", true);
+    expect(seen[0].url).toBe("http://127.0.0.1:8765/providers/models?provider=gemini");
+    expect(seen[1].method).toBe("POST");
+    expect(JSON.parse(seen[1].body)).toEqual({ provider: "deepseek", model: "m1", send_test_prompt: true });
+  });
+});
+
+describe("retrieval endpoint", () => {
+  it("posts the vault path and filters to /retrieval/search", async () => {
+    let seen: any;
+    const api = new SeshatApi(cfg(tokenFile()), async (p) => ((seen = p), { status: 200, json: { results: [] }, text: "" } as any));
+    await api.searchVault("C:\\Vault", { query: "paging", top_k: 3, tags: ["memory"] });
+    expect(seen.url).toBe("http://127.0.0.1:8765/retrieval/search");
+    expect(JSON.parse(seen.body)).toEqual({ vault_path: "C:\\Vault", query: "paging", top_k: 3, tags: ["memory"] });
+  });
+});

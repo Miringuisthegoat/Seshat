@@ -4,6 +4,7 @@ import { confirmAction } from "./components/ConfirmModal";
 import { Debouncer } from "./vault/debounce";
 import { getVaultPath } from "./vault/vaultPath";
 import { ChatView, VIEW_TYPE_SESHAT } from "./views/ChatView";
+import { SearchModal } from "./views/SearchModal";
 import { SeshatSettingTab } from "./views/SettingsView";
 import { DEFAULT_PLUGIN_SETTINGS, PluginSettings } from "./types";
 
@@ -24,6 +25,7 @@ export default class SeshatPlugin extends Plugin {
       name: "Ask Seshat",
       callback: async () => (await this.activateView())?.focusInput(),
     });
+    this.addCommand({ id: "search-notes", name: "Search notes (local)", callback: () => new SearchModal(this.app, this).open() });
     this.addCommand({ id: "sync-index", name: "Sync index now", callback: () => void this.syncNow() });
     this.addCommand({ id: "rebuild-index", name: "Rebuild index", callback: () => void this.rebuildNow() });
     this.tab = new SeshatSettingTab(this.app, this);

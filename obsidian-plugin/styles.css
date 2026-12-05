@@ -27,3 +27,17 @@
 .seshat-current:empty, .seshat-error:empty { display: none; }
 .seshat-index-actions { display: flex; flex-wrap: wrap; gap: var(--size-2-2); }
 .seshat-index-actions button { flex: 1; min-width: 60px; }
+.seshat-search-modal { width: min(720px, 92vw); }
+.seshat-search-input { width: 100%; margin-bottom: var(--size-4-2); }
+.seshat-search-filters { margin-bottom: var(--size-4-2); }
+.seshat-search-status { margin-bottom: var(--size-4-2); min-height: 1.2em; }
+.seshat-search-results { max-height: 55vh; overflow-y: auto; display: flex; flex-direction: column; gap: var(--size-2-3); }
+.seshat-hit { border: 1px solid var(--background-modifier-border); border-radius: var(--radius-m); padding: var(--size-4-2) var(--size-4-3); cursor: pointer; background: var(--background-primary); }
+.seshat-hit:hover { background: var(--background-modifier-hover); }
+.seshat-hit-title { font-weight: var(--font-semibold); color: var(--text-normal); }
+.seshat-hit-heading { font-weight: var(--font-normal); color: var(--text-muted); }
+.seshat-hit-path { color: var(--text-faint); font-size: var(--font-ui-smaller); }
+.seshat-hit-preview { color: var(--text-muted); font-size: var(--font-ui-small); margin: var(--size-2-2) 0; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.seshat-hit-meta { display: flex; gap: var(--size-2-2); align-items: center; font-size: var(--font-ui-smaller); }
+.seshat-badge { background: var(--background-secondary); border-radius: var(--radius-s); padding: 0 var(--size-2-3); color: var(--text-muted); }
+.seshat-hit-copy { margin-left: auto; color: var(--text-accent); }

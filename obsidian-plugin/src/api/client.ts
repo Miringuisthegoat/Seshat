@@ -1,6 +1,6 @@
 import { requestUrl } from "obsidian";
 import type { RequestUrlParam, RequestUrlResponse } from "obsidian";
-import type { EmbeddingStatus, EngineSettings, EngineStatus, IndexStatus, ProviderId, ProviderInfo } from "../types";
+import type { EmbeddingStatus, EngineSettings, EngineStatus, IndexStatus, ProviderId, ProviderInfo, ProviderModel, ProviderTestResult, RetrievalQuery, RetrievalResponse } from "../types";
 import { readToken } from "./token";
 
 export class ApiError extends Error {
@@ -84,6 +84,13 @@ export class SeshatApi {
   deleteKey(p: ProviderId) {
     return this.call<void>("DELETE", `/providers/${p}/key`);
   }
+  providerModels(p: ProviderId) {
+    return this.call<{ provider: ProviderId; models: ProviderModel[] }>("GET", `/providers/models?provider=${encodeURIComponent(p)}`);
+  }
+  /** Connection test lists models (no tokens spent). sendTestPrompt makes one tiny generation call, subject to the billing guard. */
+  testProvider(provider: ProviderId, model?: string, sendTestPrompt = false) {
+    return this.call<ProviderTestResult>("POST", "/providers/test", { provider, model: model || null, send_test_prompt: sendTestPrompt });
+  }
 
   // ---- embeddings ----
   embeddingsStatus() {
@@ -112,5 +119,10 @@ export class SeshatApi {
   }
   indexCancel(vaultPath: string) {
     return this.call<IndexStatus>("POST", "/index/cancel", { vault_path: vaultPath });
+  }
+
+  // ---- retrieval (local only: no language model is called) ----
+  searchVault(vaultPath: string, q: RetrievalQuery) {
+    return this.call<RetrievalResponse>("POST", "/retrieval/search", { vault_path: vaultPath, ...q });
   }
 }
