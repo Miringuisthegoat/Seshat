@@ -1,6 +1,6 @@
 import { requestUrl } from "obsidian";
 import type { RequestUrlParam, RequestUrlResponse } from "obsidian";
-import type { ChatEvent, ChatRequest, ChatResult, ConversationSummary, EmbeddingStatus, EngineSettings, EngineStatus, IndexStatus, ProviderId, ProviderInfo, ProviderModel, ProviderTestResult, RetrievalQuery, RetrievalResponse, StoredMessage } from "../types";
+import type { CardsGenerateResult, CardsRequest, ChatEvent, ChatRequest, ChatResult, ConversationSummary, DeckSummary, FlashCard, QuizAnswerResult, QuizGenerateResult, QuizRequest, QuizSessionSummary, QuizSessionView, Rating, StudyProgress, EmbeddingStatus, EngineSettings, EngineStatus, IndexStatus, ProviderId, ProviderInfo, ProviderModel, ProviderTestResult, RetrievalQuery, RetrievalResponse, StoredMessage } from "../types";
 import { SseParser } from "../components/sse";
 import { readToken } from "./token";
 
@@ -154,6 +154,53 @@ export class SeshatApi {
   }
   clearHistory(vaultPath: string) {
     return this.call<{ deleted: number }>("DELETE", `/chat/history?vault_path=${encodeURIComponent(vaultPath)}&confirm=true`);
+  }
+
+  // ---- study: quizzes ----
+  /** Sends the chosen note text / selection / retrieved passages to the approved provider. Questions come back without answers. */
+  quizGenerate(vaultPath: string, req: QuizRequest) {
+    return this.call<QuizGenerateResult>("POST", "/quiz/generate", { vault_path: vaultPath, ...req });
+  }
+  quizAnswer(vaultPath: string, sessionId: string, questionId: string, answer: string | number | boolean) {
+    return this.call<QuizAnswerResult>("POST", "/quiz/answer", { vault_path: vaultPath, session_id: sessionId, question_id: questionId, answer });
+  }
+  /** Shows the answer without answering; counts as incorrect unless selfMark is "correct". */
+  quizReveal(vaultPath: string, sessionId: string, questionId: string, selfMark?: "correct" | "incorrect") {
+    return this.call<QuizAnswerResult>("POST", "/quiz/reveal", { vault_path: vaultPath, session_id: sessionId, question_id: questionId, self_mark: selfMark ?? null });
+  }
+  async quizSessions(vaultPath: string, limit = 30): Promise<QuizSessionSummary[]> {
+    return (await this.call<{ sessions: QuizSessionSummary[] }>("GET", `/quiz/sessions?vault_path=${encodeURIComponent(vaultPath)}&limit=${limit}`)).sessions;
+  }
+  quizSession(vaultPath: string, id: string) {
+    return this.call<QuizSessionView>("GET", `/quiz/session/${encodeURIComponent(id)}?vault_path=${encodeURIComponent(vaultPath)}`);
+  }
+  quizDelete(vaultPath: string, id: string) {
+    return this.call<void>("DELETE", `/quiz/session/${encodeURIComponent(id)}?vault_path=${encodeURIComponent(vaultPath)}`);
+  }
+
+  // ---- study: flashcards ----
+  cardsGenerate(vaultPath: string, req: CardsRequest) {
+    return this.call<CardsGenerateResult>("POST", "/flashcards/generate", { vault_path: vaultPath, ...req });
+  }
+  async decks(vaultPath: string): Promise<DeckSummary[]> {
+    return (await this.call<{ decks: DeckSummary[] }>("GET", `/flashcards/decks?vault_path=${encodeURIComponent(vaultPath)}`)).decks;
+  }
+  deck(vaultPath: string, id: string) {
+    return this.call<{ deck: { id: string; title: string }; cards: FlashCard[] }>("GET", `/flashcards/decks/${encodeURIComponent(id)}?vault_path=${encodeURIComponent(vaultPath)}`);
+  }
+  deckDelete(vaultPath: string, id: string) {
+    return this.call<void>("DELETE", `/flashcards/decks/${encodeURIComponent(id)}?vault_path=${encodeURIComponent(vaultPath)}`);
+  }
+  cardReview(vaultPath: string, cardId: string, rating: Rating) {
+    return this.call<{ card_id: string; rating: Rating }>("POST", "/flashcards/review", { vault_path: vaultPath, card_id: cardId, rating });
+  }
+
+  // ---- study: progress ----
+  studyProgress(vaultPath: string) {
+    return this.call<StudyProgress>("GET", `/study/progress?vault_path=${encodeURIComponent(vaultPath)}`);
+  }
+  clearStudyData(vaultPath: string) {
+    return this.call<{ deleted: { quiz_sessions: number; flashcard_decks: number } }>("DELETE", `/study/progress?vault_path=${encodeURIComponent(vaultPath)}&confirm=true`);
   }
 
   /**

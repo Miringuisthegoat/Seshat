@@ -235,3 +235,174 @@ export interface StoredMessage {
   sources: ChatCitation[];
   warnings: string[];
 }
+
+// ---- study (mirrors engine/app/api/study.py and study/service.py) ----
+export type QuestionType = "mcq" | "true_false" | "short_answer" | "definition" | "application";
+export type Difficulty = "easy" | "medium" | "hard" | "mixed";
+export type Verdict = "correct" | "partial" | "incorrect";
+export type Rating = "again" | "hard" | "good" | "easy";
+
+export interface StudySourceRef {
+  id: string;
+  path: string;
+  heading: string;
+  link: string;
+}
+
+/** What to study. Any combination; the engine needs at least one of them. */
+export interface StudySourceBody {
+  note?: { path: string; content: string };
+  selected_text?: string;
+  selected_note_path?: string;
+  topic?: string;
+  folders?: string[];
+  tags?: string[];
+  courses?: string[];
+  answer_mode?: AnswerMode;
+}
+
+export interface QuizRequest extends StudySourceBody {
+  num_questions: number;
+  types: QuestionType[];
+  difficulty: Difficulty;
+}
+export interface CardsRequest extends StudySourceBody {
+  num_cards: number;
+}
+
+export interface QuizAttempt {
+  verdict: Verdict;
+  score: number;
+  feedback: string;
+  revealed: boolean;
+  answer: string;
+}
+
+/** A question as the engine sends it: no answer until it has been attempted or revealed. */
+export interface QuizQuestion {
+  id: string;
+  index: number;
+  type: QuestionType;
+  prompt: string;
+  options: string[];
+  difficulty: string;
+  topic: string;
+  grounded: boolean;
+  // present only after an attempt / reveal (GET /quiz/session/{id} fills these for answered questions)
+  attempt?: QuizAttempt;
+  correct_answer?: string;
+  explanation?: string;
+  key_points?: string[];
+  sources?: StudySourceRef[];
+}
+
+export interface StudySent {
+  provider: string;
+  model: string;
+  passages: { id: string; path: string; heading: string; kind: string; flagged?: boolean }[];
+  tokens_estimate: number;
+}
+
+export interface QuizGenerateResult {
+  session_id: string;
+  title: string;
+  mode: AnswerMode;
+  provider: string;
+  model: string;
+  questions: QuizQuestion[];
+  warnings: string[];
+  sent: StudySent;
+}
+
+export interface QuizProgress {
+  answered: number;
+  total: number;
+  points: number;
+}
+
+export interface QuizAnswerResult {
+  question_id: string;
+  verdict: Verdict;
+  score: number;
+  feedback: string;
+  missing_points?: string[];
+  revealed?: boolean;
+  correct_answer: string;
+  explanation: string;
+  key_points: string[];
+  sources: StudySourceRef[];
+  grounded: boolean;
+  progress: QuizProgress;
+}
+
+export interface QuizSessionSummary {
+  id: string;
+  title: string;
+  created_at: string;
+  provider: string | null;
+  model: string | null;
+  total: number;
+  answered: number;
+  points: number;
+}
+
+export interface QuizSessionView {
+  session: { id: string; title: string; created_at: string; provider: string | null; model: string | null; source: Record<string, unknown>; params: Record<string, unknown> };
+  questions: QuizQuestion[];
+  progress: QuizProgress;
+}
+
+export interface FlashCard {
+  id: string;
+  index: number;
+  front: string;
+  back: string;
+  hint: string;
+  topic: string;
+  sources: StudySourceRef[];
+  grounded: boolean;
+}
+
+export interface CardsGenerateResult {
+  deck_id: string;
+  title: string;
+  mode: AnswerMode;
+  provider: string;
+  model: string;
+  cards: FlashCard[];
+  warnings: string[];
+  sent: StudySent;
+}
+
+export interface DeckSummary {
+  id: string;
+  title: string;
+  created_at: string;
+  provider: string | null;
+  model: string | null;
+  cards: number;
+  reviewed: number;
+}
+
+export interface StudyProgress {
+  quiz: {
+    sessions: number;
+    questions_answered: number;
+    correct: number;
+    partial: number;
+    incorrect: number;
+    revealed: number;
+    accuracy: number | null;
+    weak_topics: { topic: string; attempts: number; accuracy: number }[];
+    by_topic: { topic: string; attempts: number; accuracy: number }[];
+    by_note: { path: string; attempts: number; accuracy: number }[];
+    recent_sessions: QuizSessionSummary[];
+  };
+  flashcards: {
+    decks: number;
+    cards: number;
+    reviews: number;
+    ratings: Record<Rating, number>;
+    difficult: { card_id: string; front: string; deck: string; reviews: number; again: number }[];
+  };
+}

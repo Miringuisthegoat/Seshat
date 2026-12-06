@@ -6,6 +6,8 @@ import { Debouncer } from "./vault/debounce";
 import { getVaultPath } from "./vault/vaultPath";
 import { ChatView, VIEW_TYPE_SESHAT } from "./views/ChatView";
 import { SearchModal } from "./views/SearchModal";
+import { StudyView, VIEW_TYPE_STUDY } from "./views/StudyView";
+import type { SourceKind } from "./components/study";
 import { SeshatSettingTab } from "./views/SettingsView";
 import { DEFAULT_PLUGIN_SETTINGS, PluginSettings } from "./types";
 
@@ -20,7 +22,9 @@ export default class SeshatPlugin extends Plugin {
     this.api = new SeshatApi(() => this.settings);
 
     this.registerView(VIEW_TYPE_SESHAT, (leaf) => new ChatView(leaf, this));
+    this.registerView(VIEW_TYPE_STUDY, (leaf) => new StudyView(leaf, this));
     this.addRibbonIcon("book-open", "Open Seshat", () => void this.activateView());
+    this.addRibbonIcon("graduation-cap", "Seshat study: quizzes and flashcards", () => void this.openStudy());
     this.addCommand({
       id: "ask-seshat",
       name: "Ask Seshat",
@@ -37,11 +41,21 @@ export default class SeshatPlugin extends Plugin {
       callback: async () =>
         (await this.activateView())?.ask("Summarise this note: the key ideas, important definitions, and anything I should remember for revision.", { forceNote: true }),
     });
+    this.addCommand({ id: "quiz-note", name: "Quiz me on this note", callback: () => void this.studyBegin("quiz", "note") });
+    this.addCommand({ id: "flashcards-note", name: "Make flashcards from this note", callback: () => void this.studyBegin("cards", "note") });
+    this.addCommand({
+      id: "quiz-selection",
+      name: "Quiz me on selected text",
+      editorCallback: (editor) => void this.studyBegin("quiz", "selection", editor.getSelection()),
+    });
+    this.addCommand({ id: "open-study", name: "Open Seshat study (quizzes, flashcards, progress)", callback: () => void this.openStudy() });
     this.registerEvent(
       this.app.workspace.on("editor-menu", (menu, editor) => {
         const sel = editor.getSelection();
         if (!sel.trim()) return;
         menu.addItem((item) => item.setTitle("Seshat: explain selection").setIcon("book-open").onClick(() => void this.explainSelection(sel)));
+        menu.addItem((item) => item.setTitle("Seshat: quiz me on selection").setIcon("graduation-cap").onClick(() => void this.studyBegin("quiz", "selection", sel)));
+        menu.addItem((item) => item.setTitle("Seshat: flashcards from selection").setIcon("layers").onClick(() => void this.studyBegin("cards", "selection", sel)));
       })
     );
     this.addCommand({ id: "search-notes", name: "Search notes (local)", callback: () => new SearchModal(this.app, this).open() });
@@ -133,9 +147,32 @@ export default class SeshatPlugin extends Plugin {
     return leaf.view instanceof ChatView ? leaf.view : null;
   }
 
+  /** Quizzes need room, so the study view opens as a tab in the main area (reusing one if it exists). */
+  async openStudy(): Promise<StudyView | null> {
+    const { workspace } = this.app;
+    let leaf: WorkspaceLeaf | null = workspace.getLeavesOfType(VIEW_TYPE_STUDY)[0] ?? null;
+    if (!leaf) {
+      leaf = workspace.getLeaf("tab");
+      await leaf.setViewState({ type: VIEW_TYPE_STUDY, active: true });
+    }
+    await workspace.revealLeaf(leaf);
+    return leaf.view instanceof StudyView ? leaf.view : null;
+  }
+
+  private async studyBegin(what: "quiz" | "cards", kind: SourceKind, selection?: string) {
+    if (kind === "selection" && !(selection ?? "").trim()) return void new Notice("Seshat: select some text first.");
+    // Read what the user is looking at before the study tab takes focus.
+    const view = await this.openStudy();
+    if (!view) return void new Notice("Seshat: could not open the study view.");
+    await view.begin(what, kind, { selection: selection && selection.trim() ? clip(selection, 50_000) : undefined });
+  }
+
   refreshViews() {
     for (const leaf of this.app.workspace.getLeavesOfType(VIEW_TYPE_SESHAT)) {
       if (leaf.view instanceof ChatView) void leaf.view.refresh();
+    }
+    for (const leaf of this.app.workspace.getLeavesOfType(VIEW_TYPE_STUDY)) {
+      if (leaf.view instanceof StudyView) void leaf.view.refresh();
     }
   }
 

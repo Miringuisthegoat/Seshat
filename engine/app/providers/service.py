@@ -58,8 +58,10 @@ class ProviderService:
         pricing = guard.classify(provider_id, settings)
         return [m.model_copy(update={"pricing": pricing}) for m in models]
 
-    def _params(self, settings: AppSettings, model: str) -> GenParams:
-        return GenParams(model=model, temperature=settings.temperature, max_output_tokens=settings.max_output_tokens)
+    def _params(self, settings: AppSettings, model: str, max_output_tokens: Optional[int] = None,
+                temperature: Optional[float] = None) -> GenParams:
+        return GenParams(model=model, temperature=settings.temperature if temperature is None else temperature,
+                         max_output_tokens=max_output_tokens or settings.max_output_tokens)
 
     def _targets(self, settings: AppSettings) -> list[tuple[str, str]]:
         t = [(settings.active_provider, settings.model)]
@@ -67,15 +69,18 @@ class ProviderService:
             t.append((settings.fallback_provider, settings.fallback_model))
         return t
 
-    async def _attempt(self, pid: str, model: str, messages: list[ChatMessage], settings: AppSettings, check_content: bool) -> Generation:
+    async def _attempt(self, pid: str, model: str, messages: list[ChatMessage], settings: AppSettings, check_content: bool,
+                       max_output_tokens: Optional[int] = None, temperature: Optional[float] = None) -> Generation:
         self._authorize(pid, model, settings, check_content)
-        return await self.build(pid).generate(messages, self._params(settings, model))
+        return await self.build(pid).generate(messages, self._params(settings, model, max_output_tokens, temperature))
 
-    async def generate(self, messages: list[ChatMessage], *, check_content: bool = True) -> Generation:
+    async def generate(self, messages: list[ChatMessage], *, check_content: bool = True,
+                       max_output_tokens: Optional[int] = None, temperature: Optional[float] = None) -> Generation:
+        """Per-call max_output_tokens / temperature override the saved settings (used by study tools for structured output)."""
         settings = self._get_settings()
         targets = self._targets(settings)
         try:
-            return await self._attempt(*targets[0], messages, settings, check_content)
+            return await self._attempt(*targets[0], messages, settings, check_content, max_output_tokens, temperature)
         except ProviderError as first:
             if first.code not in FALLBACK_CODES or len(targets) == 1:
                 raise
@@ -84,7 +89,7 @@ class ProviderService:
                 self.build(targets[1][0])
             except ProviderError:
                 raise first
-            return await self._attempt(*targets[1], messages, settings, check_content)
+            return await self._attempt(*targets[1], messages, settings, check_content, max_output_tokens, temperature)
 
     async def stream(self, messages: list[ChatMessage], *, check_content: bool = True) -> AsyncIterator[StreamEvent]:
         settings = self._get_settings()
