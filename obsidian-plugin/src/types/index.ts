@@ -4,12 +4,20 @@ export interface PluginSettings {
   backendUrl: string;
   tokenFilePath: string; // optional override; empty = default location
   autoSync: boolean; // re-index shortly after notes change
+  noteFolder: string; // where Seshat saves new notes (vault-relative; created on first save)
+  cardFormat: CardFormat; // how flashcard decks are written into a note
+  cardTag: string; // tag put on saved flashcard notes (empty = none)
 }
+
+export type CardFormat = "inline" | "callout";
 
 export const DEFAULT_PLUGIN_SETTINGS: PluginSettings = {
   backendUrl: "http://127.0.0.1:8765",
   tokenFilePath: "",
   autoSync: true,
+  noteFolder: "Seshat",
+  cardFormat: "inline",
+  cardTag: "flashcards",
 };
 
 /** Mirrors engine/app/models/settings.py (AppSettings). No secrets live here. */

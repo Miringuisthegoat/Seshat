@@ -32,6 +32,9 @@ export function installObsidianDom() {
   P.removeClass = function (...c: string[]) {
     this.classList.remove(...c.flatMap((x) => x.split(" ")).filter(Boolean));
   };
+  P.toggleClass = function (c: string, on: boolean) {
+    this.classList.toggle(c, on);
+  };
   P.hasClass = function (c: string) {
     return this.classList.contains(c);
   };

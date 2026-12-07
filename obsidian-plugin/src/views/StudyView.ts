@@ -3,6 +3,7 @@ import type SeshatPlugin from "../main";
 import { ApiError, errorMessage } from "../api/client";
 import { answerModeLabel, errorNeedsSettings, formatWait, quotaState } from "../components/chat";
 import { confirmAction } from "../components/ConfirmModal";
+import { buildDeckNote, buildQuizReviewNote, today } from "../components/noteExport";
 import { LatestGate, linkTarget, noteName } from "../components/search";
 import {
   AnswerInput, COUNT_CHOICES, CARD_COUNT_CHOICES, DEFAULT_TYPES, DIFFICULTY_LABELS, FlashQueue, QUESTION_TYPE_LABELS, QuizRun, RATING_KEYS, RATING_LABELS,
@@ -52,6 +53,7 @@ export class StudyView extends ItemView {
   private flipped = false;
   private lastAnswers = new Map<string, string>(); // what the user chose, for the feedback line
   private lastDeckCards: FlashCard[] = [];
+  private deckId: string | null = null; // the stored deck being reviewed (used to save the whole deck to the vault)
 
   constructor(leaf: WorkspaceLeaf, private plugin: SeshatPlugin) {
     super(leaf);
@@ -430,6 +432,7 @@ export class StudyView extends ItemView {
     info.createDiv({ cls: "seshat-list-title", text: `${d.title} · ${d.cards} cards` });
     info.createDiv({ cls: "seshat-hint", text: `${shortDate(d.created_at)} · ${d.reviewed}/${d.cards} reviewed` });
     row.createEl("button", { text: "Review" }).addEventListener("click", () => void this.openDeck(d.id));
+    this.iconButton(row, "file-down", "Save deck to vault as a note", () => void this.saveDeck(d.id));
     this.iconButton(row, "trash-2", "Delete deck", async () => {
       const vp = this.plugin.vaultPath();
       if (!vp || !(await confirmAction(this.app, "Delete this deck?", "The cards and your ratings are removed from Seshat's local study data. Your notes are not touched.", "Delete"))) return;
@@ -706,7 +709,37 @@ export class StudyView extends ItemView {
     }
     const nav = el.createDiv("seshat-q-nav");
     nav.createEl("button", { cls: "mod-cta", text: "New quiz" }).addEventListener("click", () => this.showHome("quiz"));
+    nav.createEl("button", { text: "Save review as note" }).addEventListener("click", () => void this.saveQuizReview());
     nav.createEl("button", { text: "See progress" }).addEventListener("click", () => this.showHome("progress"));
+  }
+
+  // ------------------------------------------------------------ saving to the vault
+  private modelLabel(): string | null {
+    return this.engine ? `${this.engine.active_provider} · ${this.engine.model || "no model"}` : null;
+  }
+
+  /** Loads the whole stored deck (not just the cards left in this sitting), then asks before writing anything. */
+  private async saveDeck(id: string) {
+    const vp = this.plugin.vaultPath();
+    if (!vp || this.busy) return;
+    try {
+      const d = await this.plugin.api.deck(vp, id);
+      const st = this.plugin.settings;
+      await this.plugin.saveDraft(buildDeckNote({ title: d.deck.title, cards: d.cards, date: today(), model: this.modelLabel(), format: st.cardFormat, tag: st.cardTag }));
+    } catch (e) {
+      new Notice(`Seshat: ${errorMessage(e)}`);
+    }
+  }
+
+  private async saveQuizReview() {
+    const run = this.run;
+    if (!run) return;
+    const answers = new Map<string, string>();
+    for (const q of run.questions) {
+      const mine = this.lastAnswers.get(q.id) ?? (q.type === "mcq" || q.type === "true_false" ? "" : q.attempt?.answer ?? "");
+      if (mine) answers.set(q.id, mine);
+    }
+    await this.plugin.saveDraft(buildQuizReviewNote({ title: run.title, questions: run.questions, outcomes: run.outcomes, answers, date: today(), model: this.modelLabel(), tag: "quiz" }));
   }
 
   // ----------------------------------------------------------------- flashcards
@@ -720,7 +753,7 @@ export class StudyView extends ItemView {
     const req = buildCardsRequest(source, this.cardCount);
     await this.generate(`Writing ${req.num_cards} flashcards…`, this.cardsKind, async () => {
       const r = await this.plugin.api.cardsGenerate(vp, req);
-      this.startQueue(r.title, r.cards);
+      this.startQueue(r.title, r.cards, r.deck_id);
       if (r.warnings.length) new Notice(`Seshat: ${r.warnings[0]}`, 8000);
     }, () => void this.startCards());
   }
@@ -730,13 +763,14 @@ export class StudyView extends ItemView {
     if (!vp || this.busy) return;
     try {
       const d = await this.plugin.api.deck(vp, id);
-      this.startQueue(d.deck.title, d.cards);
+      this.startQueue(d.deck.title, d.cards, id);
     } catch (e) {
       new Notice(`Seshat: ${errorMessage(e)}`);
     }
   }
 
-  private startQueue(title: string, cards: FlashCard[]) {
+  private startQueue(title: string, cards: FlashCard[], deckId?: string) {
+    if (deckId) this.deckId = deckId;
     this.deckTitle = title;
     this.lastDeckCards = cards;
     this.queue = new FlashQueue(cards);
@@ -820,6 +854,8 @@ export class StudyView extends ItemView {
     const weak = q ? this.lastDeckCards.filter((x) => ["again", "hard"].includes(q.ratings.get(x.id) ?? "")) : [];
     if (weak.length) nav.createEl("button", { cls: "mod-cta", text: `Review the ${weak.length} hard card${weak.length === 1 ? "" : "s"}` }).addEventListener("click", () => this.startQueue(this.deckTitle, weak));
     nav.createEl("button", { text: "Go through the deck again" }).addEventListener("click", () => this.startQueue(this.deckTitle, this.lastDeckCards));
+    const id = this.deckId;
+    if (id) nav.createEl("button", { text: "Save deck to vault" }).addEventListener("click", () => void this.saveDeck(id));
     nav.createEl("button", { text: "Back" }).addEventListener("click", () => this.showHome("cards"));
   }
 

@@ -45,9 +45,10 @@ function setup(over: Record<string, unknown> = {}) {
   const openLinkText = vi.fn();
   const file = new TFile("Daystar/SIT 101/Memory.md");
   const app = { workspace: { getActiveFile: () => file, openLinkText }, vault: { cachedRead: async () => "# Memory\nPaging divides memory." } };
-  const plugin = { api, vaultPath: () => "C:/vault", openSettings };
+  const saveDraft = vi.fn(async (_d: unknown) => {});
+  const plugin = { api, vaultPath: () => "C:/vault", openSettings, saveDraft, settings: { cardFormat: "inline", cardTag: "flashcards", noteFolder: "Seshat" } };
   const view = new StudyView({ app } as never, plugin as never);
-  return { api, view, openSettings, openLinkText, el: (view as any).contentEl as HTMLElement };
+  return { api, view, openSettings, openLinkText, saveDraft, el: (view as any).contentEl as HTMLElement };
 }
 const click = (el: Element | null) => (el as HTMLElement).click();
 const byText = (root: HTMLElement, sel: string, text: string) => [...root.querySelectorAll(sel)].find((e) => e.textContent?.includes(text)) ?? null;
@@ -275,5 +276,86 @@ describe("StudyView", () => {
     await flush();
     click(el.querySelector(".seshat-source"));
     expect(openLinkText).toHaveBeenCalledWith("Daystar/SIT 101/Memory.md#Paging", "", false);
+  });
+});
+
+
+describe("StudyView: saving to the vault (4d-1)", () => {
+  const stored = { deck: { id: "d1", title: "Paging cards" }, cards: deck.cards };
+  const summary = { id: "d1", title: "Paging cards", created_at: "2026-12-06T10:00:00", provider: "gemini", model: "gem", cards: 2, reviewed: 0 };
+
+  it("deck list: the save button loads the whole stored deck and hands a flashcard draft to the plugin", async () => {
+    const { api, view, el, saveDraft } = setup({ decks: vi.fn(async () => [summary]), deck: vi.fn(async () => stored) });
+    await view.onOpen();
+    await flush();
+    click(byText(el, ".seshat-tab", "Flashcards"));
+    await flush();
+    click(el.querySelector('button[aria-label="Save deck to vault as a note"]'));
+    await flush();
+    expect(api.deck).toHaveBeenCalledWith("C:/vault", "d1");
+    expect(saveDraft).toHaveBeenCalledOnce();
+    const draft = saveDraft.mock.calls[0][0] as { kind: string; title: string; content: string };
+    expect(draft.kind).toBe("flashcards");
+    expect(draft.title).toBe("Paging cards");
+    expect(draft.content).toContain("seshat_generated: true");
+    expect(draft.content).toContain("What is paging?::Fixed-sized pages.");
+    expect(draft.content).toContain("## General knowledge (not from your notes)");
+  });
+
+  it("finished deck: 'Save deck to vault' saves the stored deck, even after re-reviewing only the hard cards", async () => {
+    const { api, view, el, saveDraft } = setup({ deck: vi.fn(async () => stored) });
+    await view.begin("cards", "note");
+    await flush();
+    click(byText(el, "button", "Show answer"));
+    click(byText(el, ".seshat-rate-btn", "Good"));
+    await flush();
+    click(byText(el, "button", "Show answer"));
+    click(byText(el, ".seshat-rate-btn", "Hard"));
+    await flush();
+    expect(el.textContent).toContain("2 reviews");
+    click(byText(el, "button", "Review the 1 hard card"));
+    await flush();
+    click(byText(el, "button", "Show answer"));
+    click(byText(el, ".seshat-rate-btn", "Good"));
+    await flush();
+    click(byText(el, "button", "Save deck to vault"));
+    await flush();
+    expect(api.deck).toHaveBeenCalledWith("C:/vault", "d1"); // full deck from the engine, not the 1-card subset
+    const draft = saveDraft.mock.calls[0][0] as { content: string };
+    expect(draft.content).toContain("What is paging?::Fixed-sized pages.");
+    expect(draft.content).toContain("What is a TLB?::A cache for translations.");
+  });
+
+  it("a deck that cannot be loaded saves nothing and says why", async () => {
+    const { view, el, saveDraft } = setup({ decks: vi.fn(async () => [summary]), deck: vi.fn(async () => { throw new ApiError("offline", "Cannot reach the Seshat engine."); }) });
+    await view.onOpen();
+    await flush();
+    click(byText(el, ".seshat-tab", "Flashcards"));
+    await flush();
+    click(el.querySelector('button[aria-label="Save deck to vault as a note"]'));
+    await flush();
+    expect(saveDraft).not.toHaveBeenCalled();
+    expect(Notice.messages.at(-1)).toMatch(/Cannot reach the Seshat engine/);
+  });
+
+  it("quiz results: 'Save review as note' builds a review with the student's answers", async () => {
+    const { api, view, el, saveDraft } = setup({ quizGenerate: vi.fn(async () => ({ ...quiz, questions: [q("q1", "mcq", 0)] })) });
+    api.quizAnswer.mockResolvedValueOnce(res("q1", "correct", 1, { progress: { answered: 1, total: 1, points: 1 } }));
+    await view.begin("quiz", "note");
+    await flush();
+    const radios = el.querySelectorAll<HTMLInputElement>("input[type=radio]");
+    radios[1].checked = true;
+    radios[1].dispatchEvent(new Event("change"));
+    click(byText(el, "button", "Submit answer"));
+    await flush();
+    click(byText(el, "button", "See results"));
+    click(byText(el, "button", "Save review as note"));
+    await flush();
+    const draft = saveDraft.mock.calls[0][0] as { kind: string; title: string; content: string };
+    expect(draft.kind).toBe("quiz-review");
+    expect(draft.title).toBe("Memory quiz");
+    expect(draft.content).toContain("**Your answer:** Fixed-sized pages");
+    expect(draft.content).toContain("**Correct answer:** B. Fixed-sized pages");
+    expect(draft.content).toContain("[[Daystar/SIT 101/Memory#Paging]]");
   });
 });

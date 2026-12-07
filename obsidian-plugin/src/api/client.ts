@@ -1,6 +1,6 @@
 import { requestUrl } from "obsidian";
 import type { RequestUrlParam, RequestUrlResponse } from "obsidian";
-import type { CardsGenerateResult, CardsRequest, ChatEvent, ChatRequest, ChatResult, ConversationSummary, DeckSummary, FlashCard, QuizAnswerResult, QuizGenerateResult, QuizRequest, QuizSessionSummary, QuizSessionView, Rating, StudyProgress, EmbeddingStatus, EngineSettings, EngineStatus, IndexStatus, ProviderId, ProviderInfo, ProviderModel, ProviderTestResult, RetrievalQuery, RetrievalResponse, StoredMessage } from "../types";
+import type { CardsGenerateResult, CardsRequest, ChatEvent, ExamAnswerValue, ExamGenerateResult, ExamReport, ExamRequest, ExamSummary, ExamView, ChatRequest, ChatResult, ConversationSummary, DeckSummary, FlashCard, QuizAnswerResult, QuizGenerateResult, QuizRequest, QuizSessionSummary, QuizSessionView, Rating, StudyProgress, EmbeddingStatus, EngineSettings, EngineStatus, IndexStatus, ProviderId, ProviderInfo, ProviderModel, ProviderTestResult, RetrievalQuery, RetrievalResponse, StoredMessage } from "../types";
 import { SseParser } from "../components/sse";
 import { readToken } from "./token";
 
@@ -193,6 +193,31 @@ export class SeshatApi {
   }
   cardReview(vaultPath: string, cardId: string, rating: Rating) {
     return this.call<{ card_id: string; rating: Rating }>("POST", "/flashcards/review", { vault_path: vaultPath, card_id: cardId, rating });
+  }
+
+  // ---- study: mock exams ----
+  /** Sends the chosen note text / passages to the approved provider. The paper has no answers; they arrive with the report. */
+  examGenerate(vaultPath: string, req: ExamRequest) {
+    return this.call<ExamGenerateResult>("POST", "/exam/generate", { vault_path: vaultPath, ...req });
+  }
+  /** Starts the clock (server side, once). Calling again returns the same start time. */
+  examStart(vaultPath: string, examId: string) {
+    return this.call<ExamView>("POST", "/exam/start", { vault_path: vaultPath, exam_id: examId });
+  }
+  examDraft(vaultPath: string, examId: string, answers: Record<string, ExamAnswerValue>) {
+    return this.call<{ saved: number }>("PUT", "/exam/draft", { vault_path: vaultPath, exam_id: examId, answers });
+  }
+  examGrade(vaultPath: string, examId: string, answers: Record<string, ExamAnswerValue>) {
+    return this.call<ExamReport>("POST", "/exam/grade", { vault_path: vaultPath, exam_id: examId, answers });
+  }
+  async examList(vaultPath: string, limit = 30): Promise<ExamSummary[]> {
+    return (await this.call<{ exams: ExamSummary[] }>("GET", `/exam/list?vault_path=${encodeURIComponent(vaultPath)}&limit=${limit}`)).exams;
+  }
+  examGet(vaultPath: string, examId: string) {
+    return this.call<ExamView>("GET", `/exam/${encodeURIComponent(examId)}?vault_path=${encodeURIComponent(vaultPath)}`);
+  }
+  examDelete(vaultPath: string, examId: string) {
+    return this.call<void>("DELETE", `/exam/${encodeURIComponent(examId)}?vault_path=${encodeURIComponent(vaultPath)}`);
   }
 
   // ---- study: progress ----

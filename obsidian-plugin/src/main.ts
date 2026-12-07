@@ -9,6 +9,9 @@ import { SearchModal } from "./views/SearchModal";
 import { StudyView, VIEW_TYPE_STUDY } from "./views/StudyView";
 import type { SourceKind } from "./components/study";
 import { SeshatSettingTab } from "./views/SettingsView";
+import type { NoteDraft } from "./components/noteExport";
+import { saveDraft } from "./vault/saveNote";
+import { previewNote } from "./views/NotePreviewModal";
 import { DEFAULT_PLUGIN_SETTINGS, PluginSettings } from "./types";
 
 export default class SeshatPlugin extends Plugin {
@@ -165,6 +168,30 @@ export default class SeshatPlugin extends Plugin {
     const view = await this.openStudy();
     if (!view) return void new Notice("Seshat: could not open the study view.");
     await view.begin(what, kind, { selection: selection && selection.trim() ? clip(selection, 50_000) : undefined });
+  }
+
+  /**
+   * The one way Seshat writes a note: show the preview, wait for approval, then create a NEW file.
+   * It never overwrites or edits an existing note.
+   */
+  async saveDraft(draft: NoteDraft): Promise<void> {
+    const res = await saveDraft(draft, {
+      vault: this.app.vault,
+      folder: this.settings.noteFolder,
+      approve: (req) => previewNote(this.app, req),
+    });
+    if (res.status === "cancelled") return;
+    if (res.status === "error") return void new Notice(`Seshat: ${res.message}`, 10000);
+    const frag = document.createDocumentFragment();
+    frag.appendChild(document.createTextNode(`Seshat: saved ${res.path}  `));
+    const open = document.createElement("a");
+    open.textContent = "Open";
+    open.addEventListener("click", (e) => {
+      e.preventDefault();
+      void this.app.workspace.openLinkText(res.path, "", true);
+    });
+    frag.appendChild(open);
+    new Notice(frag, 10000);
   }
 
   refreshViews() {

@@ -69,4 +69,18 @@ describe("study client", () => {
     const { a: b } = api(() => ({ status: 409, json: { error: { code: "already_answered", message: "once" } } }));
     expect(await b.quizAnswer(VP, "s", "q", 1).catch((x) => x.code)).toBe("already_answered");
   });
+  it("exam calls: generate, start, draft (PUT), grade, list, get, delete", async () => {
+    const { a, seen } = api((p) => (p.url.includes("/exam/list") ? { status: 200, json: { exams: [{ id: "e1" }] } } : p.method === "DELETE" ? { status: 204 } : { status: 200, json: {} }));
+    await a.examGenerate(VP, { topic: "x", num_questions: 5, types: ["mcq"], difficulty: "mixed", duration_minutes: 30, total_marks: 20 });
+    await a.examStart(VP, "e1");
+    await a.examDraft(VP, "e1", { q1: 0, q2: false, q3: "text" });
+    await a.examGrade(VP, "e1", { q1: 0 });
+    expect(await a.examList(VP)).toEqual([{ id: "e1" }]);
+    await a.examGet(VP, "e 1");
+    await a.examDelete(VP, "e1");
+    expect(seen.map((s) => `${s.method} ${s.url.replace("http://127.0.0.1:8765", "").split("?")[0]}`)).toEqual([
+      "POST /exam/generate", "POST /exam/start", "PUT /exam/draft", "POST /exam/grade", "GET /exam/list", "GET /exam/e%201", "DELETE /exam/e1"]);
+    expect(JSON.parse(seen[2].body as string)).toEqual({ vault_path: VP, exam_id: "e1", answers: { q1: 0, q2: false, q3: "text" } }); // 0 and false survive
+    expect(JSON.parse(seen[0].body as string)).toMatchObject({ duration_minutes: 30, total_marks: 20 });
+  });
 });

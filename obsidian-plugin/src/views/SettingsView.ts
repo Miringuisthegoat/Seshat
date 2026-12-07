@@ -325,6 +325,44 @@ export class SeshatSettingTab extends PluginSettingTab {
     area("Included folders", "One vault-relative path per line. Empty means the whole vault.", "included_folders");
     area("Excluded folders", "One per line, e.g. Private", "excluded_folders");
     area("Excluded files", "One per line, e.g. Notes/diary.md", "excluded_files");
+    this.renderSaving(el);
+  }
+
+  private renderSaving(el: HTMLElement) {
+    const st = this.plugin.settings;
+    new Setting(el).setName("Saving notes").setHeading();
+    el.createEl("p", { cls: "seshat-hint", text: "Seshat only creates new notes, after you approve a preview. It never edits or replaces an existing note. Notes it saves are marked seshat_generated and are not indexed, so they never come back as lecture notes." });
+    new Setting(el)
+      .setName("Folder for saved notes")
+      .setDesc("Vault-relative, e.g. Seshat or Revision/Generated. Created on first save.")
+      .addText((t) =>
+        t.setValue(st.noteFolder).onChange(async (v) => {
+          st.noteFolder = v.trim();
+          await this.plugin.saveSettings();
+        })
+      );
+    new Setting(el)
+      .setName("Flashcard format")
+      .setDesc("One line per card works with the Spaced Repetition plugin; callouts read well on their own.")
+      .addDropdown((d) =>
+        d
+          .addOption("inline", "One line per card (Front::Back)")
+          .addOption("callout", "Collapsible callouts")
+          .setValue(st.cardFormat)
+          .onChange(async (v) => {
+            st.cardFormat = v as typeof st.cardFormat;
+            await this.plugin.saveSettings();
+          })
+      );
+    new Setting(el)
+      .setName("Tag for flashcard notes")
+      .setDesc("Without the #. Leave empty for none.")
+      .addText((t) =>
+        t.setValue(st.cardTag).onChange(async (v) => {
+          st.cardTag = v.trim();
+          await this.plugin.saveSettings();
+        })
+      );
   }
 
   private pollDownload() {

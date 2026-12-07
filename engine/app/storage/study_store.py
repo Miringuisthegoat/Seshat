@@ -44,6 +44,17 @@ CREATE TABLE IF NOT EXISTS flashcard_reviews(
   id INTEGER PRIMARY KEY AUTOINCREMENT, card_id TEXT NOT NULL REFERENCES flashcards(id) ON DELETE CASCADE,
   vault_id TEXT NOT NULL, rating TEXT NOT NULL CHECK(rating IN ('again','hard','good','easy')), created_at TEXT NOT NULL);
 CREATE INDEX IF NOT EXISTS fr_card ON flashcard_reviews(card_id, id);
+CREATE TABLE IF NOT EXISTS exams(
+  id TEXT PRIMARY KEY, vault_id TEXT NOT NULL, title TEXT NOT NULL, source TEXT NOT NULL DEFAULT '{}', params TEXT NOT NULL DEFAULT '{}',
+  provider TEXT, model TEXT, total_marks INTEGER NOT NULL, duration_minutes INTEGER NOT NULL, created_at TEXT NOT NULL,
+  started_at TEXT, submitted_at TEXT, answers TEXT NOT NULL DEFAULT '{}', report TEXT, score REAL, elapsed_seconds INTEGER);
+CREATE INDEX IF NOT EXISTS ex_vault ON exams(vault_id, created_at DESC);
+CREATE TABLE IF NOT EXISTS exam_questions(
+  id TEXT PRIMARY KEY, exam_id TEXT NOT NULL REFERENCES exams(id) ON DELETE CASCADE, idx INTEGER NOT NULL, section TEXT NOT NULL DEFAULT '',
+  type TEXT NOT NULL, prompt TEXT NOT NULL, options TEXT NOT NULL DEFAULT '[]', correct TEXT NOT NULL, marks INTEGER NOT NULL,
+  scheme TEXT NOT NULL DEFAULT '[]', explanation TEXT NOT NULL DEFAULT '', topic TEXT NOT NULL DEFAULT '', difficulty TEXT NOT NULL DEFAULT 'medium',
+  sources TEXT NOT NULL DEFAULT '[]', grounded INTEGER NOT NULL DEFAULT 1);
+CREATE INDEX IF NOT EXISTS eq_exam ON exam_questions(exam_id, idx);
 """
 RATINGS = ("again", "hard", "good", "easy")
 WEAK_BELOW = 0.6  # topic accuracy under this (with >= 2 attempts) counts as weak
@@ -226,6 +237,88 @@ class StudyStore:
             c.execute("DELETE FROM flashcard_decks WHERE id=?", (deck_id,))
         return True
 
+    # --------------------------------------------------------------------- exams
+    def create_exam(self, vault_id: str, title: str, source: dict, params: dict, provider: Optional[str], model: Optional[str],
+                    total_marks: int, duration_minutes: int, questions: list[dict[str, Any]]) -> tuple[str, list[str]]:
+        eid, ids = new_id(), []
+        with self._tx() as c:
+            c.execute("INSERT INTO exams(id,vault_id,title,source,params,provider,model,total_marks,duration_minutes,created_at) VALUES (?,?,?,?,?,?,?,?,?,?)",
+                      (eid, vault_id, title[:120], _j(source), _j(params), provider, model, total_marks, duration_minutes, _now()))
+            for i, q in enumerate(questions):
+                qid = new_id()
+                ids.append(qid)
+                c.execute("INSERT INTO exam_questions(id,exam_id,idx,section,type,prompt,options,correct,marks,scheme,explanation,topic,difficulty,sources,grounded) "
+                          "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                          (qid, eid, i, q.get("section", ""), q["type"], q["prompt"], _j(q.get("options", [])), _j(q["correct"]), q["marks"],
+                           _j(q.get("scheme", [])), q.get("explanation", ""), q.get("topic", ""), q.get("difficulty", "medium"), _j(q.get("sources", [])),
+                           1 if q.get("grounded", True) else 0))
+        return eid, ids
+
+    def get_exam(self, exam_id: str, vault_id: Optional[str] = None) -> Optional[dict[str, Any]]:
+        r = self._one("SELECT * FROM exams WHERE id=?", (exam_id,))
+        if r is None or (vault_id is not None and r["vault_id"] != vault_id):
+            return None
+        d = dict(r)
+        for k in ("source", "params", "answers"):
+            d[k] = json.loads(d[k] or "{}")
+        d["report"] = json.loads(d["report"]) if d["report"] else None
+        return d
+
+    def exam_questions(self, exam_id: str) -> list[dict[str, Any]]:
+        out = []
+        for r in self._all("SELECT * FROM exam_questions WHERE exam_id=? ORDER BY idx", (exam_id,)):
+            d = dict(r)
+            for k in ("options", "correct", "scheme", "sources"):
+                d[k] = json.loads(d[k] or "null")
+            d["grounded"] = bool(d["grounded"])
+            out.append(d)
+        return out
+
+    def start_exam(self, exam_id: str) -> str:
+        """Sets the start time once (a second call returns the original), so the clock cannot be restarted."""
+        with self._tx() as c:
+            c.execute("UPDATE exams SET started_at=? WHERE id=? AND started_at IS NULL AND submitted_at IS NULL", (_now(), exam_id))
+        return self._one("SELECT started_at FROM exams WHERE id=?", (exam_id,))["started_at"]
+
+    def save_answers(self, exam_id: str, answers: dict[str, Any]) -> bool:
+        with self._tx() as c:
+            return c.execute("UPDATE exams SET answers=? WHERE id=? AND submitted_at IS NULL", (_j(answers), exam_id)).rowcount == 1
+
+    def finish_exam(self, exam_id: str, report: dict[str, Any], score: float, elapsed: Optional[int]) -> bool:
+        with self._tx() as c:
+            return c.execute("UPDATE exams SET report=?, score=?, elapsed_seconds=?, submitted_at=? WHERE id=? AND submitted_at IS NULL",
+                             (_j(report), score, elapsed, _now(), exam_id)).rowcount == 1
+
+    def list_exams(self, vault_id: str, limit: int = 30) -> list[dict[str, Any]]:
+        rows = self._all("SELECT id,title,created_at,started_at,submitted_at,total_marks,duration_minutes,score,provider,model,"
+                         "(SELECT COUNT(*) FROM exam_questions q WHERE q.exam_id=exams.id) AS questions "
+                         "FROM exams WHERE vault_id=? ORDER BY created_at DESC, rowid DESC LIMIT ?", (vault_id, limit))
+        return [dict(r) for r in rows]
+
+    def delete_exam(self, exam_id: str, vault_id: str) -> bool:
+        if self.get_exam(exam_id, vault_id) is None:
+            return False
+        with self._tx() as c:
+            c.execute("DELETE FROM exams WHERE id=?", (exam_id,))
+        return True
+
+    def _exam_progress(self, vault_id: str) -> dict[str, Any]:
+        rows = self._all("SELECT id,title,score,total_marks,submitted_at,report FROM exams WHERE vault_id=? AND submitted_at IS NOT NULL "
+                         "ORDER BY submitted_at DESC", (vault_id,))
+        pct = [r["score"] / r["total_marks"] for r in rows if r["total_marks"]]
+        topics: dict[str, list[float]] = {}
+        for r in rows:
+            for t in (json.loads(r["report"]) if r["report"] else {}).get("topics", []):
+                a = topics.setdefault(t["topic"].lower(), [0.0, 0.0])
+                a[0] += t["score"]
+                a[1] += t["total"]
+        weak = sorted(({"topic": k, "percent": round(v[0] / v[1], 3), "marks": v[1]} for k, v in topics.items() if v[1] and v[0] / v[1] < WEAK_BELOW),
+                      key=lambda x: x["percent"])
+        return {"taken": len(rows), "average": round(sum(pct) / len(pct), 3) if pct else None, "best": round(max(pct), 3) if pct else None,
+                "weak_topics": weak[:10],
+                "recent": [{"id": r["id"], "title": r["title"], "percent": round(r["score"] / r["total_marks"], 3) if r["total_marks"] else 0.0,
+                            "submitted_at": r["submitted_at"]} for r in rows[:5]]}
+
     # ------------------------------------------------------------------ progress
     def progress(self, vault_id: str) -> dict[str, Any]:
         rows = self._all(
@@ -273,6 +366,7 @@ class StudyStore:
                 "by_topic": topics[:30], "by_note": notes[:30],
                 "recent_sessions": self.list_sessions(vault_id, 5),
             },
+            "exams": self._exam_progress(vault_id),
             "flashcards": {
                 "decks": self._one("SELECT COUNT(*) n FROM flashcard_decks WHERE vault_id=?", (vault_id,))["n"],
                 "cards": self._one("SELECT COUNT(*) n FROM flashcards f JOIN flashcard_decks d ON d.id=f.deck_id WHERE d.vault_id=?", (vault_id,))["n"],
@@ -284,4 +378,5 @@ class StudyStore:
         with self._tx() as c:
             q = c.execute("DELETE FROM quiz_sessions WHERE vault_id=?", (vault_id,)).rowcount
             d = c.execute("DELETE FROM flashcard_decks WHERE vault_id=?", (vault_id,)).rowcount
-        return {"quiz_sessions": q, "flashcard_decks": d}
+            e = c.execute("DELETE FROM exams WHERE vault_id=?", (vault_id,)).rowcount
+        return {"quiz_sessions": q, "flashcard_decks": d, "exams": e}

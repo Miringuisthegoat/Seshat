@@ -259,3 +259,21 @@ def test_notes_are_never_modified(mgr, vault):
     run(mgr), run(mgr, rebuild=True)
     assert before == {p: (p.read_bytes(), p.stat().st_mtime_ns) for p in vault.rglob("*.md")}
     assert not list(vault.rglob("*.db"))  # index lives outside the vault
+
+
+def test_notes_generated_by_seshat_are_not_indexed(mgr, vault):
+    gen = vault / "Seshat" / "Paging cards.md"
+    gen.parent.mkdir(parents=True, exist_ok=True)
+    gen.write_text('---\nseshat_generated: true\ntags: [flashcards]\n---\n\n# Cards\n\nPaging splits memory into frames.\n', encoding="utf-8")
+    (vault / "Seshat" / "Mine.md").write_text('---\nseshat_generated: false\n---\n\nPaging in my own words.\n', encoding="utf-8")
+    run(mgr)
+    paths = {h["path"] for h in mgr.db.keyword_search("paging")}
+    assert "Seshat/Paging cards.md" not in paths and "Seshat/Mine.md" in paths
+    row = mgr.db.get_files()["Seshat/Paging cards.md"]
+    assert row["status"] == "skipped" and "Seshat" in row["error"]
+    assert mgr.db.get_files()["Seshat/Mine.md"]["status"] == "indexed"
+    # editing the file to drop the property indexes it on the next sync
+    gen.write_text("# Cards\n\nPaging splits memory into frames.\n", encoding="utf-8")
+    bump_mtime(gen)
+    run(mgr)
+    assert mgr.db.get_files()["Seshat/Paging cards.md"]["status"] == "indexed"
