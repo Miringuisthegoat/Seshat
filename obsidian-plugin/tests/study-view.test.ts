@@ -62,7 +62,7 @@ describe("StudyView", () => {
     const { view, el } = setup();
     await view.onOpen();
     await flush();
-    expect(el.querySelectorAll(".seshat-tab").length).toBe(3);
+    expect(el.querySelectorAll(".seshat-tab").length).toBe(5);
     expect(el.textContent).toContain("New quiz");
     expect(el.textContent).toContain("Open note: Memory");
     expect(el.textContent).toContain("Sends the text of the open note to gemini · gem. Never the whole vault.");
@@ -357,5 +357,22 @@ describe("StudyView: saving to the vault (4d-1)", () => {
     expect(draft.content).toContain("**Your answer:** Fixed-sized pages");
     expect(draft.content).toContain("**Correct answer:** B. Fixed-sized pages");
     expect(draft.content).toContain("[[Daystar/SIT 101/Memory#Paging]]");
+  });
+});
+
+describe("StudyView: exams in progress and commands (4c wiring)", () => {
+  it("progress shows the mock-exam summary when exams were taken", async () => {
+    const p = {
+      quiz: { sessions: 0, questions_answered: 0, correct: 0, partial: 0, incorrect: 0, revealed: 0, accuracy: null, weak_topics: [], by_topic: [], by_note: [], recent_sessions: [] },
+      flashcards: { decks: 0, cards: 0, reviews: 0, ratings: { again: 0, hard: 0, good: 0, easy: 0 }, difficult: [] },
+      exams: { taken: 2, average: 0.7, best: 0.9, weak_topics: [{ topic: "segmentation", percent: 0.4, marks: 6 }], recent: [] },
+    };
+    const { view, el } = setup({ studyProgress: vi.fn(async () => p) });
+    await view.onOpen();
+    await flush();
+    click(byText(el, ".seshat-tab", "Progress"));
+    await flush();
+    expect(el.textContent).toContain("2 taken · average 70% · best 90%");
+    expect(el.textContent).toContain("segmentation");
   });
 });

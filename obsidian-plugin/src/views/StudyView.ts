@@ -3,6 +3,8 @@ import type SeshatPlugin from "../main";
 import { ApiError, errorMessage } from "../api/client";
 import { answerModeLabel, errorNeedsSettings, formatWait, quotaState } from "../components/chat";
 import { confirmAction } from "../components/ConfirmModal";
+import { ExamPanel } from "../components/ExamPanel";
+import { NotesPanel } from "../components/NotesPanel";
 import { buildDeckNote, buildQuizReviewNote, today } from "../components/noteExport";
 import { LatestGate, linkTarget, noteName } from "../components/search";
 import {
@@ -10,11 +12,11 @@ import {
   SOURCE_LABELS, SourceKind, answerPayload, buildCardsRequest, buildQuizRequest, buildSource, canSubmit, inputFor, percent, privacyLine, progressHeadline,
   sessionLabel, shortDate, verdictLabel,
 } from "../components/study";
-import type { AnswerMode, DeckSummary, Difficulty, FlashCard, EngineSettings, QuestionType, QuizAnswerResult, QuizQuestion, QuizSessionSummary, Rating, StudyProgress, StudySourceRef } from "../types";
+import type { AnswerMode, NotesKind, DeckSummary, Difficulty, FlashCard, EngineSettings, QuestionType, QuizAnswerResult, QuizQuestion, QuizSessionSummary, Rating, StudyProgress, StudySourceRef } from "../types";
 
 export const VIEW_TYPE_STUDY = "seshat-study-view";
 
-type Tab = "quiz" | "cards" | "progress";
+type Tab = "quiz" | "cards" | "exams" | "notes" | "progress";
 type Screen = "home" | "loading" | "quiz" | "results" | "cards" | "cards-done";
 
 export interface BeginOptions {
@@ -55,7 +57,10 @@ export class StudyView extends ItemView {
   private lastDeckCards: FlashCard[] = [];
   private deckId: string | null = null; // the stored deck being reviewed (used to save the whole deck to the vault)
 
-  constructor(leaf: WorkspaceLeaf, private plugin: SeshatPlugin) {
+  private exams = new ExamPanel(this);
+  private notes = new NotesPanel(this);
+
+  constructor(leaf: WorkspaceLeaf, readonly plugin: SeshatPlugin) {
     super(leaf);
   }
   getViewType() {
@@ -87,6 +92,7 @@ export class StudyView extends ItemView {
   }
 
   async onClose() {
+    this.exams.dispose();
     this.gate.next(); // ignore anything still in flight
     this.contentEl.empty();
   }
@@ -104,6 +110,47 @@ export class StudyView extends ItemView {
     this.render();
     if (what === "quiz") await this.startQuiz();
     else await this.startCards();
+  }
+
+  /** Opens the Exams tab with the source preselected. Never starts an exam: time, marks and types matter. */
+  async showExam(kind: SourceKind, opts: BeginOptions = {}) {
+    if (!this.opened) await this.onOpen();
+    this.selection = opts.selection ?? this.selection;
+    await this.refreshActive();
+    this.exams.kind = kind;
+    this.exams.prepare();
+    this.tab = "exams";
+    this.screen = "home";
+    this.render();
+  }
+
+  /** Opens the Notes tab on the form (never generates by itself: it sends text to a provider). */
+  async showNotes(what: NotesKind, kind: SourceKind, opts: BeginOptions = {}) {
+    if (!this.opened) await this.onOpen();
+    this.selection = opts.selection ?? this.selection;
+    await this.refreshActive();
+    this.notes.kind = kind;
+    this.notes.prepare(what);
+    this.tab = "notes";
+    this.screen = "home";
+    this.render();
+  }
+
+  activeNoteName(): string | null {
+    return this.activePath ? noteName(this.activePath) : null;
+  }
+
+  bodyContainer(): HTMLElement {
+    return this.bodyEl;
+  }
+
+  privacyText(kind: SourceKind): string {
+    return this.engine ? privacyLine(kind, this.engine.active_provider, this.engine.model || "no model chosen") : "The engine is not reachable. Start it, then reopen this tab.";
+  }
+
+  /** Lets the Exams panel (which owns its own screens) ask for a redraw. */
+  rerender() {
+    this.render();
   }
 
   showHome(tab: Tab = "quiz") {
@@ -127,7 +174,7 @@ export class StudyView extends ItemView {
     }
   }
 
-  private async refreshActive() {
+  async refreshActive() {
     const f = this.app.workspace.getActiveFile();
     if (f instanceof TFile && f.extension === "md") {
       this.activePath = f.path;
@@ -150,6 +197,8 @@ export class StudyView extends ItemView {
       case "home":
         if (this.tab === "quiz") this.renderQuizHome();
         else if (this.tab === "cards") this.renderCardsHome();
+        else if (this.tab === "exams") this.exams.render(this.bodyEl);
+        else if (this.tab === "notes") this.notes.render(this.bodyEl);
         else this.renderProgress();
         break;
       case "loading":
@@ -171,7 +220,7 @@ export class StudyView extends ItemView {
 
   private renderTabs() {
     this.tabsEl.empty();
-    const tabs: [Tab, string][] = [["quiz", "Quiz"], ["cards", "Flashcards"], ["progress", "Progress"]];
+    const tabs: [Tab, string][] = [["quiz", "Quiz"], ["cards", "Flashcards"], ["exams", "Exams"], ["notes", "Notes"], ["progress", "Progress"]];
     for (const [id, label] of tabs) {
       const b = this.tabsEl.createEl("button", { cls: "seshat-tab" + (this.tab === id ? " is-active" : ""), text: label });
       b.addEventListener("click", () => {
@@ -181,11 +230,11 @@ export class StudyView extends ItemView {
     }
   }
 
-  private md(el: HTMLElement, text: string) {
+  md(el: HTMLElement, text: string) {
     void MarkdownRenderer.render(this.app, text, el, this.activePath ?? "", this);
   }
 
-  private iconButton(parent: HTMLElement, icon: string, label: string, onClick: () => void): HTMLButtonElement {
+  iconButton(parent: HTMLElement, icon: string, label: string, onClick: () => void): HTMLButtonElement {
     const b = parent.createEl("button", { cls: "clickable-icon", attr: { "aria-label": label } });
     setIcon(b, icon);
     b.addEventListener("click", onClick);
@@ -203,7 +252,7 @@ export class StudyView extends ItemView {
   }
 
   /** Same states as chat: quota/rate limit with a countdown, settings shortcut, plain message otherwise. */
-  private errorBox(parent: HTMLElement, e: unknown, retry?: () => void) {
+  errorBox(parent: HTMLElement, e: unknown, retry?: () => void) {
     const code = e instanceof ApiError ? e.code : "error";
     const message = errorMessage(e);
     const quota = quotaState(code, e instanceof ApiError ? e.retryAfter : undefined);
@@ -242,7 +291,7 @@ export class StudyView extends ItemView {
     return box;
   }
 
-  private sources(parent: HTMLElement, sources: StudySourceRef[], grounded: boolean) {
+  sources(parent: HTMLElement, sources: StudySourceRef[], grounded: boolean) {
     const row = parent.createDiv("seshat-q-sources");
     if (!sources.length) {
       row.createSpan({ cls: "seshat-hint", text: grounded ? "" : "General knowledge, not from your notes." });
@@ -265,7 +314,7 @@ export class StudyView extends ItemView {
     return this.selection ? ["selection", ...kinds] : kinds;
   }
 
-  private sourceControls(parent: HTMLElement, kind: SourceKind, setKind: (k: SourceKind) => void): { read: () => SourceKind } {
+  sourceControls(parent: HTMLElement, kind: SourceKind, setKind: (k: SourceKind) => void): { read: () => SourceKind } {
     const row = parent.createDiv("seshat-form-row");
     row.createEl("label", { text: "Study from" });
     const sel = row.createEl("select", { cls: "dropdown" });
@@ -298,7 +347,7 @@ export class StudyView extends ItemView {
     return { read: () => sel.value as SourceKind };
   }
 
-  private modeControl(parent: HTMLElement) {
+  modeControl(parent: HTMLElement) {
     const row = parent.createDiv("seshat-form-row");
     row.createEl("label", { text: "Questions come from" });
     const sel = row.createEl("select", { cls: "dropdown" });
@@ -308,7 +357,7 @@ export class StudyView extends ItemView {
     sel.addEventListener("change", () => (this.mode = sel.value as AnswerMode));
   }
 
-  private privacy(parent: HTMLElement, kind: () => SourceKind) {
+  privacy(parent: HTMLElement, kind: () => SourceKind) {
     const el = parent.createDiv({ cls: "seshat-hint seshat-privacy-line" });
     el.setText(this.engine ? privacyLine(kind(), this.engine.active_provider, this.engine.model || "no model chosen") : "The engine is not reachable. Start it, then reopen this tab.");
     return el;
@@ -446,7 +495,7 @@ export class StudyView extends ItemView {
   }
 
   // ------------------------------------------------------------------ quiz flow
-  private sourceFor(kind: SourceKind) {
+  sourceFor(kind: SourceKind) {
     return buildSource(kind, { topic: this.topic, activePath: this.activePath, activeContent: this.activeContent, selection: this.selection, mode: this.mode ?? "vault_only" });
   }
 
@@ -922,6 +971,12 @@ export class StudyView extends ItemView {
       const ul = box.createEl("ul");
       f.difficult.forEach((d) => ul.createEl("li", { text: `${d.front} (${d.deck})` }));
     }
+    const x = p.exams;
+    if (x && x.taken) {
+      box.createEl("h4", { text: "Mock exams" });
+      box.createDiv({ cls: "seshat-hint", text: `${x.taken} taken · average ${percent(x.average ?? 0)} · best ${percent(x.best ?? 0)}` });
+      this.barList(box, "Weak across exams", x.weak_topics.map((t) => ({ label: t.topic, value: t.percent, note: `${t.marks} marks` })), "");
+    }
     const nav = box.createDiv("seshat-q-nav");
     nav.createEl("button", { cls: "mod-warning", text: "Delete all study data" }).addEventListener("click", async () => {
       if (!(await confirmAction(this.app, "Delete all study data?", "This removes every quiz, answer, flashcard deck and rating for this vault from Seshat's local database. Your notes are not touched.", "Delete everything"))) return;
@@ -951,7 +1006,7 @@ export class StudyView extends ItemView {
     }
   }
 
-  private bar(row: HTMLElement, value: number, note: string) {
+  bar(row: HTMLElement, value: number, note: string) {
     const track = row.createDiv("seshat-bar-track");
     const fill = track.createDiv("seshat-bar-fill" + (value < 0.6 ? " is-low" : value >= 0.85 ? " is-high" : ""));
     fill.style.width = `${Math.round(value * 100)}%`;

@@ -8,7 +8,7 @@ Phase 4 is split into sub-phases:
 | 4b | Plugin UI: quiz view, flashcard review, "Quiz me on this note", progress panel | done, see `phase-4b.md` |
 | 4c | Mock exams: generate, marking scheme, timed attempt, grading, performance report | |
 | 4d-1 | Approval-gated note writer; save flashcard decks and quiz reviews to the vault | done, see `phase-4d1.md` |
-| 4d-2 | AI note generation (revision notes, key concepts, link suggestions) through the same writer; extra selected-text actions | |
+| 4d-2 | AI note generation (revision notes, key concepts, related-note suggestions) through the same writer; extra selected-text actions | done, see `phase-4d2.md` |
 
 Explain-selection and summarise-note already exist (they go through `/chat`, Phase 3e).
 

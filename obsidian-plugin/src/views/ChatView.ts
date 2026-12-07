@@ -14,6 +14,7 @@ export interface AskOptions {
   selected?: string; // temporary context, never indexed or stored
   forceNote?: boolean; // include the open note regardless of the toggle
   mode?: AnswerMode;
+  vaultWide?: boolean; // ignore the scope selector and search the whole vault (for "compare with another concept")
 }
 
 /** One assistant bubble. Created before the first byte arrives and filled in as events come in. */
@@ -214,7 +215,7 @@ export class ChatView extends ItemView {
 
     const active = this.app.workspace.getActiveFile();
     const activePath = active instanceof TFile && active.extension === "md" ? active.path : null;
-    const { scope, problem } = buildScope(this.scopeSel.value as ScopeKind, this.scopeInput.value, activePath);
+    const { scope, problem } = opts.vaultWide ? buildScope("vault", "", activePath) : buildScope(this.scopeSel.value as ScopeKind, this.scopeInput.value, activePath);
     if (problem) return void new Notice(`Seshat: ${problem}`);
 
     const req: ChatRequest = { message: question, ...scope };

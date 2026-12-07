@@ -1,6 +1,6 @@
 import { Notice, Plugin, TAbstractFile, TFile, WorkspaceLeaf } from "obsidian";
 import { ApiError, SeshatApi, errorMessage } from "./api/client";
-import { clip } from "./components/chat";
+import { SelectionAction, clip, selectionPrompt } from "./components/chat";
 import { confirmAction } from "./components/ConfirmModal";
 import { Debouncer } from "./vault/debounce";
 import { getVaultPath } from "./vault/vaultPath";
@@ -12,7 +12,7 @@ import { SeshatSettingTab } from "./views/SettingsView";
 import type { NoteDraft } from "./components/noteExport";
 import { saveDraft } from "./vault/saveNote";
 import { previewNote } from "./views/NotePreviewModal";
-import { DEFAULT_PLUGIN_SETTINGS, PluginSettings } from "./types";
+import { DEFAULT_PLUGIN_SETTINGS, NotesKind, PluginSettings } from "./types";
 
 export default class SeshatPlugin extends Plugin {
   settings: PluginSettings = { ...DEFAULT_PLUGIN_SETTINGS };
@@ -51,12 +51,31 @@ export default class SeshatPlugin extends Plugin {
       name: "Quiz me on selected text",
       editorCallback: (editor) => void this.studyBegin("quiz", "selection", editor.getSelection()),
     });
-    this.addCommand({ id: "open-study", name: "Open Seshat study (quizzes, flashcards, progress)", callback: () => void this.openStudy() });
+    this.addCommand({ id: "exam-note", name: "Mock exam on this note", callback: () => void this.examBegin("note") });
+    this.addCommand({
+      id: "exam-selection",
+      name: "Mock exam on selected text",
+      editorCallback: (editor) => void this.examBegin("selection", editor.getSelection()),
+    });
+    for (const [id, name, action] of [
+      ["selection-example", "Give an example for selected text", "example"],
+      ["selection-simplify", "Simplify selected text", "simplify"],
+      ["selection-compare", "Compare selected text with another concept in my vault", "compare"],
+    ] as [string, string, SelectionAction][]) {
+      this.addCommand({ id, name, editorCallback: (editor) => void this.selectionAction(action, editor.getSelection()) });
+    }
+    this.addCommand({ id: "notes-revision", name: "Revision notes from this note", callback: () => void this.notesBegin("revision", "note") });
+    this.addCommand({ id: "notes-concepts", name: "Key concepts from this note", callback: () => void this.notesBegin("concepts", "note") });
+    this.addCommand({ id: "notes-related", name: "Find related notes for this note", callback: () => void this.notesBegin("links", "note") });
+    this.addCommand({ id: "open-study", name: "Open Seshat study (quizzes, flashcards, exams, progress)", callback: () => void this.openStudy() });
     this.registerEvent(
       this.app.workspace.on("editor-menu", (menu, editor) => {
         const sel = editor.getSelection();
         if (!sel.trim()) return;
         menu.addItem((item) => item.setTitle("Seshat: explain selection").setIcon("book-open").onClick(() => void this.explainSelection(sel)));
+        menu.addItem((item) => item.setTitle("Seshat: give an example").setIcon("lightbulb").onClick(() => void this.selectionAction("example", sel)));
+        menu.addItem((item) => item.setTitle("Seshat: simplify selection").setIcon("minimize-2").onClick(() => void this.selectionAction("simplify", sel)));
+        menu.addItem((item) => item.setTitle("Seshat: compare with another concept").setIcon("git-compare").onClick(() => void this.selectionAction("compare", sel)));
         menu.addItem((item) => item.setTitle("Seshat: quiz me on selection").setIcon("graduation-cap").onClick(() => void this.studyBegin("quiz", "selection", sel)));
         menu.addItem((item) => item.setTitle("Seshat: flashcards from selection").setIcon("layers").onClick(() => void this.studyBegin("cards", "selection", sel)));
       })
@@ -97,6 +116,21 @@ export default class SeshatPlugin extends Plugin {
     const quoted = flat.length > 160 ? flat.slice(0, 160).trimEnd() + "…" : flat;
     // The quoted start also helps retrieval find related notes.
     await view.ask(`Explain this in simple terms: "${quoted}"`, { selected: clip(selection, 50_000) });
+  }
+
+  /** Selected-text helpers. The selection travels as temporary context for one question; it is never indexed or stored. */
+  private async selectionAction(action: SelectionAction, selection: string) {
+    if (!selection.trim()) return void new Notice("Seshat: select some text first.");
+    const view = await this.activateView();
+    if (!view) return;
+    await view.ask(selectionPrompt(action, selection), { selected: clip(selection, 50_000), vaultWide: action === "compare" });
+  }
+
+  private async notesBegin(what: NotesKind, kind: SourceKind, selection?: string) {
+    if (kind === "selection" && !(selection ?? "").trim()) return void new Notice("Seshat: select some text first.");
+    const view = await this.openStudy();
+    if (!view) return void new Notice("Seshat: could not open the study view.");
+    await view.showNotes(what, kind, { selection: selection && selection.trim() ? clip(selection, 50_000) : undefined });
   }
 
   private async runAutoSync() {
@@ -168,6 +202,13 @@ export default class SeshatPlugin extends Plugin {
     const view = await this.openStudy();
     if (!view) return void new Notice("Seshat: could not open the study view.");
     await view.begin(what, kind, { selection: selection && selection.trim() ? clip(selection, 50_000) : undefined });
+  }
+
+  private async examBegin(kind: SourceKind, selection?: string) {
+    if (kind === "selection" && !(selection ?? "").trim()) return void new Notice("Seshat: select some text first.");
+    const view = await this.openStudy();
+    if (!view) return void new Notice("Seshat: could not open the study view.");
+    await view.showExam(kind, { selection: selection && selection.trim() ? clip(selection, 50_000) : undefined });
   }
 
   /**

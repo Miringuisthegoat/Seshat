@@ -125,3 +125,19 @@ export function conversationLabel(title: string, count: number): string {
 }
 
 export { noteName };
+
+export type SelectionAction = "example" | "simplify" | "compare";
+
+/** The question sent for a selected-text action. The quoted start also helps retrieval find related notes. */
+export function selectionPrompt(action: SelectionAction, selection: string): string {
+  const flat = selection.replace(/\s+/g, " ").trim();
+  const quoted = flat.length > 160 ? flat.slice(0, 160).trimEnd() + "…" : flat;
+  switch (action) {
+    case "example":
+      return `Give me a concrete, real-world example that illustrates this, and say how the example maps onto the idea: "${quoted}"`;
+    case "simplify":
+      return `Rewrite this in simpler language, keeping the meaning and the key terms (explain each key term briefly): "${quoted}"`;
+    case "compare":
+      return `Compare this with a related concept elsewhere in my notes. Say what each one is, how they differ, and how they connect: "${quoted}"`;
+  }
+}

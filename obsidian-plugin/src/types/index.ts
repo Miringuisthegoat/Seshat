@@ -413,4 +413,158 @@ export interface StudyProgress {
     ratings: Record<Rating, number>;
     difficult: { card_id: string; front: string; deck: string; reviews: number; again: number }[];
   };
+  exams?: {
+    taken: number;
+    average: number | null;
+    best: number | null;
+    weak_topics: { topic: string; percent: number; marks: number }[];
+    recent: { id: string; title: string; percent: number; submitted_at: string | null }[];
+  };
 }
+
+// ------------------------------------------------------------------ mock exams (4c)
+export type ExamAnswerValue = number | boolean | string;
+
+export interface ExamRequest extends StudySourceBody {
+  num_questions: number;
+  types: QuestionType[];
+  difficulty: Difficulty;
+  duration_minutes: number;
+  total_marks: number;
+  title?: string;
+}
+
+export interface ExamMeta {
+  id: string;
+  title: string;
+  status: "ready" | "in_progress" | "graded";
+  total_marks: number;
+  duration_minutes: number;
+  created_at: string;
+  started_at: string | null;
+  remaining_seconds: number | null;
+  provider: string | null;
+  model: string | null;
+  mode: AnswerMode | null | undefined;
+  disclaimer: string;
+}
+
+export interface ExamSummary {
+  id: string;
+  title: string;
+  created_at: string;
+  started_at: string | null;
+  submitted_at: string | null;
+  total_marks: number;
+  duration_minutes: number;
+  score: number | null;
+  questions: number;
+  provider: string | null;
+  model: string | null;
+}
+
+/** A question as the student sees it: no answers, schemes or explanations. */
+export interface ExamQuestion {
+  id: string;
+  index: number;
+  section: string;
+  type: QuestionType;
+  prompt: string;
+  options: string[];
+  marks: number;
+  topic: string;
+  difficulty: Difficulty;
+  grounded: boolean;
+}
+
+export interface ExamView {
+  exam: ExamMeta;
+  questions: ExamQuestion[];
+  answers?: Record<string, ExamAnswerValue>; // saved draft, while in progress
+  report?: ExamReport; // once graded
+}
+
+export interface ExamGenerateResult {
+  exam: ExamMeta;
+  questions: ExamQuestion[];
+  warnings: string[];
+  sent: { provider: string; model: string; passages: unknown[]; tokens_estimate: number };
+}
+
+export interface ExamReportQuestion {
+  id: string;
+  index: number;
+  section: string;
+  type: QuestionType;
+  prompt: string;
+  options: string[];
+  marks: number;
+  awarded: number;
+  verdict: Verdict;
+  answer: string;
+  correct_answer: string;
+  marking_scheme: { point: string; marks: number }[];
+  feedback: string;
+  missing_points: string[];
+  explanation: string;
+  topic: string;
+  sources: StudySourceRef[];
+  grounded: boolean;
+}
+
+export interface ExamReport {
+  exam: ExamMeta;
+  score: number;
+  total: number;
+  percent: number;
+  band: string;
+  elapsed_seconds: number | null;
+  overtime: boolean;
+  sections: { name: string; score: number; total: number }[];
+  topics: { topic: string; score: number; total: number; percent: number }[];
+  weak_topics: { topic: string; percent: number }[];
+  revision: { topic: string; percent: number; sources: StudySourceRef[] }[];
+  questions: ExamReportQuestion[];
+  disclaimer: string;
+}
+
+// ------------------------------------------------------------ note intelligence (4d-2)
+export type NotesKind = "revision" | "concepts" | "links";
+
+export interface NotesRequest extends StudySourceBody {
+  kind: NotesKind;
+}
+
+export interface NotesSection {
+  heading: string;
+  points: string[];
+  sources: StudySourceRef[];
+  grounded: boolean;
+}
+
+export interface NotesTerm {
+  term: string;
+  definition: string;
+  topic: string;
+  sources: StudySourceRef[];
+  grounded: boolean;
+}
+
+export interface NotesRelated {
+  path: string;
+  heading: string;
+  link: string;
+  reason: string;
+}
+
+interface NotesResultBase {
+  mode: AnswerMode;
+  provider: string | null;
+  model: string | null;
+  warnings: string[];
+  sent: { provider: string | null; model: string | null; passages: { path: string; kind: string }[]; tokens_estimate: number };
+}
+export type NotesResult =
+  | (NotesResultBase & { kind: "revision"; title: string; overview: string; sections: NotesSection[]; key_terms: NotesTerm[] })
+  | (NotesResultBase & { kind: "concepts"; title: string; concepts: NotesTerm[] })
+  | (NotesResultBase & { kind: "links"; note_path: string; links: NotesRelated[] });

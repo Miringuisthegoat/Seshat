@@ -1,6 +1,6 @@
 import { requestUrl } from "obsidian";
 import type { RequestUrlParam, RequestUrlResponse } from "obsidian";
-import type { CardsGenerateResult, CardsRequest, ChatEvent, ExamAnswerValue, ExamGenerateResult, ExamReport, ExamRequest, ExamSummary, ExamView, ChatRequest, ChatResult, ConversationSummary, DeckSummary, FlashCard, QuizAnswerResult, QuizGenerateResult, QuizRequest, QuizSessionSummary, QuizSessionView, Rating, StudyProgress, EmbeddingStatus, EngineSettings, EngineStatus, IndexStatus, ProviderId, ProviderInfo, ProviderModel, ProviderTestResult, RetrievalQuery, RetrievalResponse, StoredMessage } from "../types";
+import type { CardsGenerateResult, CardsRequest, ChatEvent, ExamAnswerValue, ExamGenerateResult, ExamReport, ExamRequest, ExamSummary, ExamView, NotesRequest, NotesResult, ChatRequest, ChatResult, ConversationSummary, DeckSummary, FlashCard, QuizAnswerResult, QuizGenerateResult, QuizRequest, QuizSessionSummary, QuizSessionView, Rating, StudyProgress, EmbeddingStatus, EngineSettings, EngineStatus, IndexStatus, ProviderId, ProviderInfo, ProviderModel, ProviderTestResult, RetrievalQuery, RetrievalResponse, StoredMessage } from "../types";
 import { SseParser } from "../components/sse";
 import { readToken } from "./token";
 
@@ -218,6 +218,12 @@ export class SeshatApi {
   }
   examDelete(vaultPath: string, examId: string) {
     return this.call<void>("DELETE", `/exam/${encodeURIComponent(examId)}?vault_path=${encodeURIComponent(vaultPath)}`);
+  }
+
+  // ---- study: note intelligence ----
+  /** Sends the chosen note text / passages to the approved provider. Returns suggestions only; nothing is written to the vault. */
+  notesGenerate(vaultPath: string, req: NotesRequest) {
+    return this.call<NotesResult>("POST", "/notes/generate", { vault_path: vaultPath, ...req });
   }
 
   // ---- study: progress ----

@@ -42,6 +42,11 @@ export class ExamPanel {
     this.stopTimer();
   }
 
+  /** Called when the tab is opened from a command: back to the setup form, unless a paper is being sat or marked. */
+  prepare() {
+    if (this.screen !== "run" && this.screen !== "loading") this.screen = "home";
+  }
+
   render(el: HTMLElement) {
     this.el = el;
     el.empty();

@@ -83,4 +83,12 @@ describe("study client", () => {
     expect(JSON.parse(seen[2].body as string)).toEqual({ vault_path: VP, exam_id: "e1", answers: { q1: 0, q2: false, q3: "text" } }); // 0 and false survive
     expect(JSON.parse(seen[0].body as string)).toMatchObject({ duration_minutes: 30, total_marks: 20 });
   });
+  it("notes call: kind and source go to /notes/generate, response comes back as given", async () => {
+    const { a, seen } = api(() => ({ status: 200, json: { kind: "links", links: [], note_path: "n.md" } }));
+    const r = await a.notesGenerate(VP, { kind: "links", note: { path: "n.md", content: "x" }, answer_mode: "vault_only" });
+    expect(r.kind).toBe("links");
+    expect(seen[0].method).toBe("POST");
+    expect(seen[0].url).toContain("/notes/generate");
+    expect(JSON.parse(seen[0].body as string)).toEqual({ vault_path: VP, kind: "links", note: { path: "n.md", content: "x" }, answer_mode: "vault_only" });
+  });
 });

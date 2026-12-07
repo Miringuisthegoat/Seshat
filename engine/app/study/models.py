@@ -91,3 +91,42 @@ def to_bool(v: Any) -> Optional[bool]:
 
 def verdict_for(score: float) -> str:
     return "correct" if score >= 0.85 else "partial" if score >= 0.4 else "incorrect"
+
+
+class RawRevision(BaseModel):
+    title: str = ""
+    overview: str = ""
+    sections: list[Any] = Field(min_length=1)  # items validated one by one, so one bad item cannot lose the title or the rest
+    key_terms: list[Any] = Field(default_factory=list)
+
+
+class RawSection(BaseModel):
+    heading: str = Field(default="", max_length=300)
+    points: list[str] = Field(default_factory=list)
+    sources: list[str] = Field(default_factory=list)
+
+    @field_validator("points", "sources", mode="before")
+    @classmethod
+    def _lists(cls, v: Any) -> list[str]:
+        return _strs(v)
+
+
+class RawTerm(BaseModel):
+    term: str = Field(min_length=1, max_length=200)
+    definition: str = Field(min_length=1, max_length=1500)
+    topic: str = ""
+    sources: list[str] = Field(default_factory=list)
+
+    @field_validator("sources", mode="before")
+    @classmethod
+    def _lists(cls, v: Any) -> list[str]:
+        return _strs(v)
+
+
+class RawConcepts(BaseModel):
+    title: str = ""
+    concepts: list[Any] = Field(min_length=1)
+
+
+class RawLinks(BaseModel):
+    links: list[Any] = Field(default_factory=list)  # an empty list is a valid answer: nothing related

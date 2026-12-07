@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildDeckNote, buildQuizReviewNote, cleanTag, today, uniqueSources } from "../src/components/noteExport";
+import { buildDeckNote, buildNotesNote, buildQuizReviewNote, cleanTag, today, uniqueSources } from "../src/components/noteExport";
 import type { FlashCard, QuizAnswerResult, QuizQuestion } from "../src/types";
 
 const src = (path: string, heading = "") => ({ id: "N1", path, heading, link: "" });
@@ -119,5 +119,58 @@ describe("small helpers", () => {
   });
   it("today formats local dates", () => {
     expect(today(new Date(2026, 11, 6))).toBe("2026-12-06");
+  });
+});
+
+describe("buildNotesNote (4d-2)", () => {
+  const sref = (path: string, heading = "") => ({ id: "N1", path, heading, link: "" });
+  const base = { mode: "vault_only" as const, provider: "gemini", model: "gem-1", warnings: [], sent: { provider: "gemini", model: "gem-1", passages: [], tokens_estimate: 1 } };
+  const term = (t: string, d: string, grounded = true) => ({ term: t, definition: d, topic: "", sources: grounded ? [sref("N/Memory.md", "Paging")] : [], grounded });
+
+  it("revision notes: overview, sections with sources, key terms, general-knowledge label, sources list", () => {
+    const n = buildNotesNote({
+      date: "2026-12-07",
+      result: {
+        ...base, kind: "revision", title: "Memory management", overview: "Memory is split up.",
+        sections: [
+          { heading: "Paging", points: ["Fixed-sized pages.", "Pages map\nto frames."], sources: [sref("N/Memory.md", "Paging")], grounded: true },
+          { heading: "Extra", points: ["From general knowledge."], sources: [], grounded: false },
+        ],
+        key_terms: [term("Page", "A fixed-sized block.")],
+      },
+    });
+    expect(n.kind).toBe("revision");
+    expect(n.content).toContain("seshat_generated: true\nseshat_type: revision-notes");
+    expect(n.content).toContain("tags: [revision, seshat]");
+    expect(n.content).toContain("## Overview\n\nMemory is split up.");
+    expect(n.content).toContain("## Paging\n\n- Fixed-sized pages.\n- Pages map to frames.\n\n*From: [[N/Memory#Paging]]*");
+    expect(n.content).toContain("## Extra\n\n- From general knowledge.\n\n*General knowledge, not from your notes.*");
+    expect(n.content).toContain("- **Page**: A fixed-sized block. ([[N/Memory#Paging]])");
+    expect(n.content.match(/- \[\[N\/Memory#Paging\]\]/g)).toHaveLength(1);
+  });
+
+  it("key concepts: grouped by where they came from", () => {
+    const n = buildNotesNote({ date: "2026-12-07", result: { ...base, kind: "concepts", title: "Key concepts", concepts: [term("Paging", "Fixed pages."), term("TLB", "A cache.", false)] } });
+    expect(n.kind).toBe("concepts");
+    expect(n.content).toContain("seshat_type: key-concepts");
+    expect(n.content.indexOf("## From your notes")).toBeLessThan(n.content.indexOf("## General knowledge (not from your notes)"));
+    expect(n.content).toContain("- **TLB**: A cache.\n");
+  });
+
+  it("model text cannot start a new bold run or break the list line", () => {
+    const n = buildNotesNote({ date: "2026-12-07", result: { ...base, kind: "concepts", title: "t", concepts: [term("**Bad** term", "line one\nline two")] } });
+    expect(n.content).toContain("- **Bad term**: line one line two");
+  });
+
+  it("related notes: wikilinks with reasons, named after the note", () => {
+    const n = buildNotesNote({
+      date: "2026-12-07", noteName: "Memory Management",
+      result: { ...base, kind: "links", note_path: "Daystar/Memory Management.md", links: [{ path: "Daystar/Virtual Memory.md", heading: "Page faults", link: "", reason: "Page faults follow\nfrom paging." }] },
+    });
+    expect(n.kind).toBe("related");
+    expect(n.title).toBe("Related notes for Memory Management");
+    expect(n.content).toContain("# Related notes for Memory Management");
+    expect(n.content).toContain("- [[Daystar/Virtual Memory#Page faults]]: Page faults follow from paging.");
+    expect(n.content).toContain("seshat_type: related-notes");
   });
 });

@@ -13,6 +13,9 @@ export type SaveResult = { status: "saved"; path: string } | { status: "cancelle
 const HEADINGS: Record<NoteDraft["kind"], string> = {
   flashcards: "Save flashcards to your vault?",
   "quiz-review": "Save quiz review to your vault?",
+  revision: "Save revision notes to your vault?",
+  concepts: "Save key concepts to your vault?",
+  related: "Save related-note suggestions to your vault?",
 };
 
 /** Preview first, write only after approval. Cancelling writes nothing. */

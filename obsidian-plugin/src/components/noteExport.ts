@@ -1,4 +1,4 @@
-import type { CardFormat, FlashCard, QuizAnswerResult, QuizQuestion, StudySourceRef } from "../types";
+import type { CardFormat, FlashCard, NotesResult, NotesTerm, QuizAnswerResult, QuizQuestion, StudySourceRef } from "../types";
 import { wikilink } from "./search";
 
 /** Notes Seshat writes carry this property. The engine does not index them, so model-written text never
@@ -11,7 +11,7 @@ export const CARD_FORMAT_LABELS: Record<CardFormat, string> = {
 };
 
 export interface NoteDraft {
-  kind: "flashcards" | "quiz-review";
+  kind: "flashcards" | "quiz-review" | "revision" | "concepts" | "related";
   title: string; // suggested file name (the user can change it in the preview)
   content: string;
 }
@@ -150,6 +150,57 @@ export function buildQuizReviewNote(q: QuizExport): NoteDraft {
     parts.push("", r.sources.length ? `From: ${sourceLine(r.sources)}` : r.grounded ? "" : "*General knowledge, not from your notes.*", "");
   }
   return { kind: "quiz-review", title: q.title, content: parts.join("\n").replace(/\n{3,}/g, "\n\n").trimEnd() + "\n" };
+}
+
+// ------------------------------------------------------- 4d-2: note intelligence
+const GENERAL_NOTE = "*General knowledge, not from your notes.*";
+const GENERATED_BY = "> Written by Seshat's AI from your notes. Check it against the linked notes before you rely on it.";
+
+function termLine(t: NotesTerm): string {
+  const src = sourceLine(t.sources);
+  return `- **${t.term.replace(/\*+/g, "")}**: ${t.definition.replace(/\s*\r?\n\s*/g, " ").trim()}${src ? ` (${src})` : ""}`;
+}
+
+export interface NotesExport {
+  result: NotesResult;
+  date: string;
+  noteName?: string; // for related-notes: the note the suggestions are for
+}
+
+export function buildNotesNote(x: NotesExport): NoteDraft {
+  const r = x.result;
+  const model = r.provider && r.model ? `${r.provider} · ${r.model}` : null;
+  if (r.kind === "links") {
+    const name = x.noteName || r.note_path.replace(/^.*\//, "").replace(/\.md$/i, "");
+    const parts = [
+      frontmatter("related-notes", x.date, ["seshat"], model),
+      "",
+      `# Related notes for ${name.replace(/\r?\n/g, " ")}`,
+      "",
+      "> Suggested by Seshat's AI. Each link points to a note in your vault; the reason is the AI's opinion.",
+      "",
+      ...r.links.map((l) => `- ${wikilink(l.path, l.heading)}${l.reason ? `: ${l.reason.replace(/\s+/g, " ").trim()}` : ""}`),
+    ];
+    return { kind: "related", title: `Related notes for ${name}`, content: parts.join("\n").trimEnd() + "\n" };
+  }
+  if (r.kind === "concepts") {
+    const own = r.concepts.filter((c) => c.grounded);
+    const general = r.concepts.filter((c) => !c.grounded);
+    const parts = [frontmatter("key-concepts", x.date, ["concepts", "seshat"], model), "", `# ${r.title.replace(/\r?\n/g, " ").trim() || "Key concepts"}`, "", GENERATED_BY, ""];
+    if (own.length) parts.push("## From your notes", "", ...own.map(termLine), "");
+    if (general.length) parts.push("## General knowledge (not from your notes)", "", ...general.map(termLine), "");
+    return { kind: "concepts", title: r.title, content: parts.join("\n").replace(/\n{3,}/g, "\n\n").trimEnd() + "\n" };
+  }
+  const parts = [frontmatter("revision-notes", x.date, ["revision", "seshat"], model), "", `# ${r.title.replace(/\r?\n/g, " ").trim() || "Revision notes"}`, "", GENERATED_BY, ""];
+  if (r.overview.trim()) parts.push("## Overview", "", r.overview.trim(), "");
+  for (const sec of r.sections) {
+    parts.push(`## ${sec.heading.replace(/\r?\n/g, " ").trim()}`, "", ...sec.points.map((p) => `- ${p.replace(/\s*\r?\n\s*/g, " ").trim()}`), "");
+    parts.push(sec.sources.length ? `*From: ${sourceLine(sec.sources)}*` : GENERAL_NOTE, "");
+  }
+  if (r.key_terms.length) parts.push("## Key terms", "", ...r.key_terms.map(termLine), "");
+  const src = uniqueSources([...r.sections.map((s) => s.sources), ...r.key_terms.map((t) => t.sources)]);
+  if (src.length) parts.push("## Sources", "", ...src.map((s) => `- ${wikilink(s.path, s.heading)}`), "");
+  return { kind: "revision", title: r.title, content: parts.join("\n").replace(/\n{3,}/g, "\n\n").trimEnd() + "\n" };
 }
 
 export function today(d: Date = new Date()): string {

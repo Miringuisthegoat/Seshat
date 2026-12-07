@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildScope, clip, errorNeedsSettings, formatWait, linkMarkers, quotaState, sendSummary } from "../src/components/chat";
+import { buildScope, clip, errorNeedsSettings, formatWait, linkMarkers, quotaState, selectionPrompt, sendSummary } from "../src/components/chat";
 import type { ChatCitation } from "../src/types";
 
 const cit = (sid: string, n: number, path: string, heading = ""): ChatCitation => ({ sid, n, path, heading, link: "" });
@@ -82,5 +82,21 @@ describe("quotaState", () => {
   });
   it("formats waits", () => {
     expect([formatWait(0), formatWait(45), formatWait(60), formatWait(125), formatWait(3.2)]).toEqual(["0 s", "45 s", "1 min", "2 min 5 s", "4 s"]);
+  });
+});
+
+
+describe("selectionPrompt (4d-2)", () => {
+  const sel = "Paging divides   memory\ninto fixed-sized blocks called pages.";
+  it("each action asks for what it says and quotes the selection on one line", () => {
+    expect(selectionPrompt("example", sel)).toContain("real-world example");
+    expect(selectionPrompt("simplify", sel)).toContain("simpler language");
+    expect(selectionPrompt("compare", sel)).toContain("related concept elsewhere in my notes");
+    for (const a of ["example", "simplify", "compare"] as const) expect(selectionPrompt(a, sel)).toContain('"Paging divides memory into fixed-sized blocks called pages."');
+  });
+  it("long selections are shortened for the question (the full text still travels as context)", () => {
+    const q = selectionPrompt("simplify", "word ".repeat(200));
+    expect(q.length).toBeLessThan(400);
+    expect(q).toContain("…");
   });
 });

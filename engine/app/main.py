@@ -18,6 +18,7 @@ from app.api import index as index_api
 from app.api import providers as providers_api
 from app.api import retrieval as retrieval_api
 from app.api import exam as exam_api
+from app.api import notes as notes_api
 from app.api import study as study_api
 from app.api import system
 from app.core.paths import data_dir as default_data_dir
@@ -33,6 +34,7 @@ from app.storage.conversations import ConversationStore
 from app.storage.settings_store import SettingsStore
 from app.storage.study_store import StudyStore
 from app.study.exam import ExamService
+from app.study.notes import NotesService
 from app.study.service import StudyService
 
 # Obsidian desktop origin plus local dev origins. No wildcard.
@@ -63,6 +65,7 @@ def create_app(directory: Optional[Path] = None) -> FastAPI:
     app.state.study_store = StudyStore(directory)
     app.state.study = StudyService(lambda: app.state.settings, app.state.retriever, app.state.study_store, app.state.providers)
     app.state.exam = ExamService(app.state.study)
+    app.state.notes = NotesService(app.state.study)
 
     app.add_middleware(
         CORSMiddleware, allow_origins=ALLOWED_ORIGINS, allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE"],
@@ -108,6 +111,7 @@ def create_app(directory: Optional[Path] = None) -> FastAPI:
     app.include_router(study_api.cards_router)
     app.include_router(study_api.study_router)
     app.include_router(exam_api.router)
+    app.include_router(notes_api.router)
     app.include_router(index_api.router)
     app.include_router(embeddings_api.router)
     return app
