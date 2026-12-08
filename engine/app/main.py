@@ -20,6 +20,8 @@ from app.api import retrieval as retrieval_api
 from app.api import exam as exam_api
 from app.api import notes as notes_api
 from app.api import study as study_api
+from app.api import planner as planner_api
+from app.api import srs as srs_api
 from app.api import system
 from app.core.paths import data_dir as default_data_dir
 from app.embeddings.service import EmbeddingService
@@ -110,6 +112,9 @@ def create_app(directory: Optional[Path] = None) -> FastAPI:
     app.include_router(study_api.quiz_router)
     app.include_router(study_api.cards_router)
     app.include_router(study_api.study_router)
+    app.include_router(srs_api.srs_router)
+    app.include_router(srs_api.analytics_router)
+    app.include_router(planner_api.router)
     app.include_router(exam_api.router)
     app.include_router(notes_api.router)
     app.include_router(index_api.router)
