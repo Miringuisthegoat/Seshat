@@ -67,6 +67,8 @@ export default class SeshatPlugin extends Plugin {
     this.addCommand({ id: "notes-revision", name: "Revision notes from this note", callback: () => void this.notesBegin("revision", "note") });
     this.addCommand({ id: "notes-concepts", name: "Key concepts from this note", callback: () => void this.notesBegin("concepts", "note") });
     this.addCommand({ id: "notes-related", name: "Find related notes for this note", callback: () => void this.notesBegin("links", "note") });
+    this.addCommand({ id: "review-cards", name: "Review due flashcards (spaced repetition)", callback: async () => (await this.openStudy())?.showTab("review") });
+    this.addCommand({ id: "study-plan", name: "Study planner", callback: async () => (await this.openStudy())?.showTab("plan") });
     this.addCommand({ id: "open-study", name: "Open Seshat study (quizzes, flashcards, exams, progress)", callback: () => void this.openStudy() });
     this.registerEvent(
       this.app.workspace.on("editor-menu", (menu, editor) => {

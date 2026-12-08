@@ -71,7 +71,7 @@ function setup(over: Record<string, unknown> = {}) {
     quizSessions: vi.fn(async () => []), decks: vi.fn(async () => []), examList: vi.fn(async () => []),
     examGenerate: vi.fn(async () => ({ exam: meta(), questions, warnings: [], sent: { provider: "gemini", model: "gem", passages: [], tokens_estimate: 1 } })),
     examStart: vi.fn(async () => started()), examDraft: vi.fn(async () => ({ saved: 1 })), examGrade: vi.fn(async () => report()), examGet: vi.fn(), examDelete: vi.fn(),
-    studyProgress: vi.fn(), ...over,
+    studyProgress: vi.fn(), analyticsOverview: vi.fn(async () => ({ lifetime: { reviews: 0, quiz_answers: 0, exams: 0, active_days: 0 } })), ...over,
   };
   const openSettings = vi.fn();
   const openLinkText = vi.fn();

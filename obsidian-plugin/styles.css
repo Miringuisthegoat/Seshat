@@ -206,3 +206,38 @@
 
 /* Phase 4d-2: notes tab */
 .seshat-notes-preview { max-height: 55vh; overflow: auto; padding: var(--size-4-2) var(--size-4-3); border: 1px solid var(--background-modifier-border); border-radius: var(--radius-m); }
+
+/* Phase 5c: review, planner, analytics */
+.seshat-review-new { max-width: 90px; flex: 0 0 auto; }
+.seshat-forecast { display: flex; flex-direction: column; gap: var(--size-2-2); }
+.seshat-forecast-bars { display: grid; grid-template-columns: repeat(14, 1fr); gap: var(--size-2-2); align-items: end; height: 96px; }
+.seshat-forecast-col { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: 100%; gap: 2px; }
+.seshat-forecast-bar { width: 100%; background: var(--interactive-accent); border-radius: 2px 2px 0 0; min-height: 0; }
+.seshat-forecast-n, .seshat-forecast-d { font-size: var(--font-ui-smaller); color: var(--text-muted); line-height: 1; min-height: 1em; }
+.seshat-review-last { font-style: italic; }
+.seshat-rate-btn .seshat-hint { font-size: var(--font-ui-smaller); }
+.seshat-subtabs { display: flex; gap: var(--size-2-2); flex-wrap: wrap; }
+.seshat-subtab { background: transparent; box-shadow: none; color: var(--text-muted); }
+.seshat-subtab.is-active { color: var(--text-normal); background: var(--background-modifier-hover); }
+.seshat-plan-block { display: flex; flex-direction: column; gap: var(--size-2-3); }
+.seshat-plan-block h4, .seshat-analytics h4 { margin: var(--size-4-2) 0 0; }
+.seshat-week-nav { display: flex; align-items: center; gap: var(--size-4-2); flex-wrap: wrap; }
+.seshat-week-label { font-weight: var(--font-semibold); }
+.seshat-day { display: flex; flex-direction: column; gap: var(--size-2-2); }
+.seshat-day-title { font-weight: var(--font-semibold); border-bottom: 1px solid var(--background-modifier-border); padding-bottom: var(--size-2-1); }
+.seshat-session.is-done .seshat-list-info, .seshat-session.is-skipped .seshat-list-info { opacity: 0.7; }
+.seshat-struck { text-decoration: line-through; }
+.seshat-actual { width: 70px; }
+.seshat-group { margin-top: var(--size-4-2); text-transform: uppercase; letter-spacing: 0.04em; }
+.seshat-minutes-grid { display: grid; grid-template-columns: repeat(7, minmax(52px, 1fr)); gap: var(--size-4-2); }
+.seshat-minutes-cell { display: flex; flex-direction: column; gap: var(--size-2-1); }
+.seshat-minutes-cell input { width: 100%; }
+.seshat-topic-minutes { width: 80px; }
+.seshat-activity { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 2px; align-items: end; height: 64px; }
+.seshat-activity-col { display: flex; align-items: flex-end; height: 100%; }
+.seshat-activity-bar { width: 100%; min-height: 2px; background: var(--background-modifier-border); border-radius: 2px 2px 0 0; }
+.seshat-activity-bar.has-activity { background: var(--interactive-accent); }
+.seshat-bar-fill.is-weak { background: var(--color-red); }
+.seshat-bar-fill.is-mid { background: var(--color-orange); }
+.seshat-bar-fill.is-strong { background: var(--color-green); }
+.seshat-analytics { display: flex; flex-direction: column; gap: var(--size-2-3); margin-top: var(--size-4-4); }

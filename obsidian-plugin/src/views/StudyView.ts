@@ -5,6 +5,9 @@ import { answerModeLabel, errorNeedsSettings, formatWait, quotaState } from "../
 import { confirmAction } from "../components/ConfirmModal";
 import { ExamPanel } from "../components/ExamPanel";
 import { NotesPanel } from "../components/NotesPanel";
+import { AnalyticsPanel } from "../components/AnalyticsPanel";
+import { PlannerPanel } from "../components/PlannerPanel";
+import { ReviewPanel } from "../components/ReviewPanel";
 import { buildDeckNote, buildQuizReviewNote, today } from "../components/noteExport";
 import { LatestGate, linkTarget, noteName } from "../components/search";
 import {
@@ -16,7 +19,7 @@ import type { AnswerMode, NotesKind, DeckSummary, Difficulty, FlashCard, EngineS
 
 export const VIEW_TYPE_STUDY = "seshat-study-view";
 
-type Tab = "quiz" | "cards" | "exams" | "notes" | "progress";
+type Tab = "quiz" | "cards" | "review" | "exams" | "notes" | "plan" | "progress";
 type Screen = "home" | "loading" | "quiz" | "results" | "cards" | "cards-done";
 
 export interface BeginOptions {
@@ -44,7 +47,7 @@ export class StudyView extends ItemView {
   private difficulty: Difficulty = "mixed";
   private mode: AnswerMode | null = null;
   private selection: string | null = null;
-  private activePath: string | null = null;
+  activePath: string | null = null;
   private activeContent: string | null = null;
 
   // running state
@@ -59,6 +62,9 @@ export class StudyView extends ItemView {
 
   private exams = new ExamPanel(this);
   private notes = new NotesPanel(this);
+  private review = new ReviewPanel(this);
+  private planner = new PlannerPanel(this);
+  private analytics = new AnalyticsPanel(this);
 
   constructor(leaf: WorkspaceLeaf, readonly plugin: SeshatPlugin) {
     super(leaf);
@@ -136,6 +142,16 @@ export class StudyView extends ItemView {
     this.render();
   }
 
+  /** Opens the Review or Plan tab (commands use this). Never starts anything by itself. */
+  async showTab(tab: "review" | "plan") {
+    if (!this.opened) await this.onOpen();
+    if (tab === "review") this.review.prepare();
+    else this.planner.prepare();
+    this.tab = tab;
+    this.screen = "home";
+    this.render();
+  }
+
   activeNoteName(): string | null {
     return this.activePath ? noteName(this.activePath) : null;
   }
@@ -199,7 +215,12 @@ export class StudyView extends ItemView {
         else if (this.tab === "cards") this.renderCardsHome();
         else if (this.tab === "exams") this.exams.render(this.bodyEl);
         else if (this.tab === "notes") this.notes.render(this.bodyEl);
-        else this.renderProgress();
+        else if (this.tab === "review") this.review.render(this.bodyEl);
+        else if (this.tab === "plan") this.planner.render(this.bodyEl);
+        else {
+          this.renderProgress();
+          this.analytics.render(this.bodyEl);
+        }
         break;
       case "loading":
         break; // filled by showLoading()
@@ -220,7 +241,7 @@ export class StudyView extends ItemView {
 
   private renderTabs() {
     this.tabsEl.empty();
-    const tabs: [Tab, string][] = [["quiz", "Quiz"], ["cards", "Flashcards"], ["exams", "Exams"], ["notes", "Notes"], ["progress", "Progress"]];
+    const tabs: [Tab, string][] = [["quiz", "Quiz"], ["cards", "Flashcards"], ["review", "Review"], ["exams", "Exams"], ["notes", "Notes"], ["plan", "Plan"], ["progress", "Progress"]];
     for (const [id, label] of tabs) {
       const b = this.tabsEl.createEl("button", { cls: "seshat-tab" + (this.tab === id ? " is-active" : ""), text: label });
       b.addEventListener("click", () => {
@@ -909,6 +930,7 @@ export class StudyView extends ItemView {
   }
 
   private onKey(e: KeyboardEvent) {
+    if (this.tab === "review" && this.screen === "home" && this.review.handleKey(e)) return;
     if (this.screen !== "cards" || this.busy) return;
     const t = e.target as HTMLElement | null;
     if (t && ["INPUT", "TEXTAREA", "SELECT"].includes(t.tagName)) return;

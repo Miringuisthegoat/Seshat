@@ -1,0 +1,64 @@
+  // ---- phase 5: spaced repetition, analytics, planner ----
+  private q(vaultPath: string, extra: Record<string, string | number | undefined> = {}): string {
+    const p = new URLSearchParams({ vault_path: vaultPath });
+    for (const [k, v] of Object.entries(extra)) if (v !== undefined && v !== "") p.set(k, String(v));
+    return "?" + p.toString();
+  }
+  srsQueue(vaultPath: string, o: { tz: number; limit?: number; newLimit?: number } ) {
+    return this.call<SrsQueue>("GET", "/srs/queue" + this.q(vaultPath, { tz_offset_minutes: o.tz, limit: o.limit, new_limit: o.newLimit }));
+  }
+  srsReview(vaultPath: string, cardId: string, rating: Rating) {
+    return this.call<SrsReviewResult>("POST", "/srs/review", { vault_path: vaultPath, card_id: cardId, rating });
+  }
+  srsSummary(vaultPath: string, tz: number) {
+    return this.call<SrsSummary>("GET", "/srs/summary" + this.q(vaultPath, { tz_offset_minutes: tz }));
+  }
+  srsLeeches(vaultPath: string) {
+    return this.call<{ cards: SrsCard[] }>("GET", "/srs/leeches" + this.q(vaultPath));
+  }
+  analyticsOverview(vaultPath: string, tz: number, days = 30) {
+    return this.call<AnalyticsOverview>("GET", "/analytics/overview" + this.q(vaultPath, { tz_offset_minutes: tz, days }));
+  }
+  plannerTopics(vaultPath: string, status?: TopicStatus) {
+    return this.call<{ topics: PlanTopic[] }>("GET", "/planner/topics" + this.q(vaultPath, { status }));
+  }
+  plannerAddTopic(vaultPath: string, t: PlanTopicInput) {
+    return this.call<PlanTopic>("POST", "/planner/topics", { vault_path: vaultPath, ...t });
+  }
+  plannerPatchTopic(vaultPath: string, id: string, patch: Partial<PlanTopicInput> & { status?: TopicStatus }) {
+    return this.call<PlanTopic>("PATCH", `/planner/topics/${encodeURIComponent(id)}`, { vault_path: vaultPath, ...patch });
+  }
+  plannerDeleteTopic(vaultPath: string, id: string) {
+    return this.call<{ deleted: boolean }>("DELETE", `/planner/topics/${encodeURIComponent(id)}` + this.q(vaultPath));
+  }
+  plannerExams(vaultPath: string) {
+    return this.call<{ exams: PlanExam[] }>("GET", "/planner/exams" + this.q(vaultPath));
+  }
+  plannerAddExam(vaultPath: string, e: { title: string; course?: string; exam_date: string }) {
+    return this.call<PlanExam>("POST", "/planner/exams", { vault_path: vaultPath, ...e });
+  }
+  plannerDeleteExam(vaultPath: string, id: string) {
+    return this.call<{ deleted: boolean }>("DELETE", `/planner/exams/${encodeURIComponent(id)}` + this.q(vaultPath));
+  }
+  plannerPriorities(vaultPath: string, tz: number, limit = 10) {
+    return this.call<{ topics: PlanPriority[]; total: number }>("GET", "/planner/priorities" + this.q(vaultPath, { tz_offset_minutes: tz, limit }));
+  }
+  plannerGenerate(vaultPath: string, req: GenerateRequest) {
+    return this.call<GenerateResult>("POST", "/planner/schedule/generate", { vault_path: vaultPath, ...req });
+  }
+  plannerSchedule(vaultPath: string, tz: number, weekStart?: string) {
+    return this.call<PlanSchedule>("GET", "/planner/schedule" + this.q(vaultPath, { tz_offset_minutes: tz, week_start: weekStart }));
+  }
+  plannerPatchSession(vaultPath: string, id: string, patch: { status?: SessionStatus; actual_minutes?: number; day?: string }) {
+    return this.call<PlanSession>("PATCH", `/planner/sessions/${encodeURIComponent(id)}`, { vault_path: vaultPath, ...patch });
+  }
+  plannerAddSession(vaultPath: string, s: { topic_id?: string; kind?: "study" | "review"; day: string; minutes: number }) {
+    return this.call<PlanSession>("POST", "/planner/sessions", { vault_path: vaultPath, ...s });
+  }
+  plannerDeleteSession(vaultPath: string, id: string) {
+    return this.call<{ deleted: boolean }>("DELETE", `/planner/sessions/${encodeURIComponent(id)}` + this.q(vaultPath));
+  }
+  plannerReport(vaultPath: string, tz: number, weekStart?: string) {
+    return this.call<PlanReport>("GET", "/planner/report" + this.q(vaultPath, { tz_offset_minutes: tz, week_start: weekStart }));
+  }
+

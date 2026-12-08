@@ -39,7 +39,7 @@ function setup(over: Record<string, unknown> = {}) {
     quizSessions: vi.fn(async () => []), decks: vi.fn(async () => []),
     quizGenerate: vi.fn(async () => quiz), quizAnswer: vi.fn(), quizReveal: vi.fn(), quizSession: vi.fn(), quizDelete: vi.fn(),
     cardsGenerate: vi.fn(async () => deck), cardReview: vi.fn(async () => ({})), deck: vi.fn(), deckDelete: vi.fn(),
-    studyProgress: vi.fn(), clearStudyData: vi.fn(), ...over,
+    studyProgress: vi.fn(), clearStudyData: vi.fn(), analyticsOverview: vi.fn(async () => ({ lifetime: { reviews: 0, quiz_answers: 0, exams: 0, active_days: 0 } })), ...over,
   };
   const openSettings = vi.fn();
   const openLinkText = vi.fn();
@@ -62,7 +62,7 @@ describe("StudyView", () => {
     const { view, el } = setup();
     await view.onOpen();
     await flush();
-    expect(el.querySelectorAll(".seshat-tab").length).toBe(5);
+    expect(el.querySelectorAll(".seshat-tab").length).toBe(7);
     expect(el.textContent).toContain("New quiz");
     expect(el.textContent).toContain("Open note: Memory");
     expect(el.textContent).toContain("Sends the text of the open note to gemini · gem. Never the whole vault.");
