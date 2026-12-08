@@ -2,6 +2,7 @@ import { requestUrl } from "obsidian";
 import type { RequestUrlParam, RequestUrlResponse } from "obsidian";
 import type { CardsGenerateResult, CardsRequest, ChatEvent, ExamAnswerValue, ExamGenerateResult, ExamReport, ExamRequest, ExamSummary, ExamView, NotesRequest, NotesResult, ChatRequest, ChatResult, ConversationSummary, DeckSummary, FlashCard, QuizAnswerResult, QuizGenerateResult, QuizRequest, QuizSessionSummary, QuizSessionView, Rating, StudyProgress, EmbeddingStatus, EngineSettings, EngineStatus, IndexStatus, ProviderId, ProviderInfo, ProviderModel, ProviderTestResult, RetrievalQuery, RetrievalResponse, StoredMessage } from "../types";
 import type { AnalyticsOverview, GenerateRequest, GenerateResult, PlanExam, PlanPriority, PlanReport, PlanSchedule, PlanSession, PlanTopic, PlanTopicInput, SessionStatus, SrsCard, SrsQueue, SrsReviewResult, SrsSummary, TopicStatus } from "../types/phase5";
+import type { ConnGaps, ConnMentionsResult, ConnOverview, ConnRelatedResult, ConnScope } from "../types/phase5d";
 import { SseParser } from "../components/sse";
 import { readToken } from "./token";
 
@@ -297,6 +298,20 @@ export class SeshatApi {
   }
   plannerReport(vaultPath: string, tz: number, weekStart?: string) {
     return this.call<PlanReport>("GET", "/planner/report" + this.q(vaultPath, { tz_offset_minutes: tz, week_start: weekStart }));
+  }
+
+  // ---- phase 5d: cross-note connections (local) ----
+  connectionsOverview(vaultPath: string, scope: ConnScope = {}) {
+    return this.call<ConnOverview>("POST", "/connections/overview", { vault_path: vaultPath, ...scope });
+  }
+  connectionsRelated(vaultPath: string, notePath: string, note?: { path: string; content: string }, limit = 8, scope: ConnScope = {}) {
+    return this.call<ConnRelatedResult>("POST", "/connections/related", { vault_path: vaultPath, note_path: notePath, limit, ...(note ? { note } : {}), ...scope });
+  }
+  connectionsMentions(vaultPath: string, notePath: string, note?: { path: string; content: string }, direction: "both" | "outgoing" | "incoming" = "both", limit = 20, scope: ConnScope = {}) {
+    return this.call<ConnMentionsResult>("POST", "/connections/mentions", { vault_path: vaultPath, note_path: notePath, direction, limit, ...(note ? { note } : {}), ...scope });
+  }
+  connectionsGaps(vaultPath: string, scope: ConnScope = {}) {
+    return this.call<ConnGaps>("POST", "/connections/gaps", { vault_path: vaultPath, ...scope });
   }
 
   /**

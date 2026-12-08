@@ -16,6 +16,7 @@ const HEADINGS: Record<NoteDraft["kind"], string> = {
   revision: "Save revision notes to your vault?",
   concepts: "Save key concepts to your vault?",
   related: "Save related-note suggestions to your vault?",
+  stub: "Create a new note for this term?",
 };
 
 /** Preview first, write only after approval. Cancelling writes nothing. */

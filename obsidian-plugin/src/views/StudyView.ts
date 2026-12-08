@@ -6,6 +6,7 @@ import { confirmAction } from "../components/ConfirmModal";
 import { ExamPanel } from "../components/ExamPanel";
 import { NotesPanel } from "../components/NotesPanel";
 import { AnalyticsPanel } from "../components/AnalyticsPanel";
+import { ConnectionsPanel } from "../components/ConnectionsPanel";
 import { PlannerPanel } from "../components/PlannerPanel";
 import { ReviewPanel } from "../components/ReviewPanel";
 import { buildDeckNote, buildQuizReviewNote, today } from "../components/noteExport";
@@ -19,7 +20,7 @@ import type { AnswerMode, NotesKind, DeckSummary, Difficulty, FlashCard, EngineS
 
 export const VIEW_TYPE_STUDY = "seshat-study-view";
 
-type Tab = "quiz" | "cards" | "review" | "exams" | "notes" | "plan" | "progress";
+type Tab = "quiz" | "cards" | "review" | "exams" | "notes" | "connect" | "plan" | "progress";
 type Screen = "home" | "loading" | "quiz" | "results" | "cards" | "cards-done";
 
 export interface BeginOptions {
@@ -65,6 +66,7 @@ export class StudyView extends ItemView {
   private review = new ReviewPanel(this);
   private planner = new PlannerPanel(this);
   private analytics = new AnalyticsPanel(this);
+  private connections = new ConnectionsPanel(this);
 
   constructor(leaf: WorkspaceLeaf, readonly plugin: SeshatPlugin) {
     super(leaf);
@@ -143,9 +145,10 @@ export class StudyView extends ItemView {
   }
 
   /** Opens the Review or Plan tab (commands use this). Never starts anything by itself. */
-  async showTab(tab: "review" | "plan") {
+  async showTab(tab: "review" | "plan" | "connect") {
     if (!this.opened) await this.onOpen();
     if (tab === "review") this.review.prepare();
+    else if (tab === "connect") this.connections.prepare();
     else this.planner.prepare();
     this.tab = tab;
     this.screen = "home";
@@ -216,6 +219,7 @@ export class StudyView extends ItemView {
         else if (this.tab === "exams") this.exams.render(this.bodyEl);
         else if (this.tab === "notes") this.notes.render(this.bodyEl);
         else if (this.tab === "review") this.review.render(this.bodyEl);
+        else if (this.tab === "connect") this.connections.render(this.bodyEl);
         else if (this.tab === "plan") this.planner.render(this.bodyEl);
         else {
           this.renderProgress();
@@ -241,7 +245,7 @@ export class StudyView extends ItemView {
 
   private renderTabs() {
     this.tabsEl.empty();
-    const tabs: [Tab, string][] = [["quiz", "Quiz"], ["cards", "Flashcards"], ["review", "Review"], ["exams", "Exams"], ["notes", "Notes"], ["plan", "Plan"], ["progress", "Progress"]];
+    const tabs: [Tab, string][] = [["quiz", "Quiz"], ["cards", "Flashcards"], ["review", "Review"], ["exams", "Exams"], ["notes", "Notes"], ["connect", "Connect"], ["plan", "Plan"], ["progress", "Progress"]];
     for (const [id, label] of tabs) {
       const b = this.tabsEl.createEl("button", { cls: "seshat-tab" + (this.tab === id ? " is-active" : ""), text: label });
       b.addEventListener("click", () => {

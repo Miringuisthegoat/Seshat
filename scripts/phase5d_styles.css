@@ -1,0 +1,15 @@
+/* Phase 5d: connections */
+.seshat-tabs { flex-wrap: wrap; }
+.seshat-conn-row { align-items: flex-start; }
+.seshat-conn-title { font-weight: var(--font-semibold); }
+.seshat-conn-snippet { font-size: var(--font-ui-small); color: var(--text-muted); overflow-wrap: anywhere; }
+.seshat-conn-snippet strong { color: var(--text-normal); }
+.seshat-conn-details { margin: var(--size-2-2) 0; }
+.seshat-conn-details > summary { cursor: pointer; color: var(--text-muted); }
+.seshat-badge { margin-left: var(--size-4-2); padding: 0 var(--size-4-1); border-radius: var(--radius-s); font-size: var(--font-ui-smaller); background: var(--background-modifier-hover); color: var(--text-muted); }
+.seshat-badge-strong { color: var(--text-on-accent); background: var(--interactive-accent); }
+.seshat-diff { font-family: var(--font-monospace); font-size: var(--font-ui-smaller); border: 1px solid var(--background-modifier-border); border-radius: var(--radius-s); max-height: 280px; overflow: auto; margin: var(--size-4-2) 0; }
+.seshat-diff-line { display: flex; gap: var(--size-4-2); padding: 0 var(--size-4-2); white-space: pre-wrap; overflow-wrap: anywhere; }
+.seshat-diff-mark { flex: none; width: 1ch; color: var(--text-faint); }
+.seshat-diff-line.is-add { background: rgba(var(--color-green-rgb), 0.15); }
+.seshat-diff-line.is-del { background: rgba(var(--color-red-rgb), 0.15); text-decoration: line-through; }

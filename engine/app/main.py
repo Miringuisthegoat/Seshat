@@ -13,6 +13,7 @@ from fastapi.responses import JSONResponse
 
 from app import __version__
 from app.api import chat as chat_api
+from app.api import connections as connections_api
 from app.api import embeddings as embeddings_api
 from app.api import index as index_api
 from app.api import providers as providers_api
@@ -117,6 +118,7 @@ def create_app(directory: Optional[Path] = None) -> FastAPI:
     app.include_router(planner_api.router)
     app.include_router(exam_api.router)
     app.include_router(notes_api.router)
+    app.include_router(connections_api.router)
     app.include_router(index_api.router)
     app.include_router(embeddings_api.router)
     return app

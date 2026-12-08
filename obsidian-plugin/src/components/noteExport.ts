@@ -11,7 +11,7 @@ export const CARD_FORMAT_LABELS: Record<CardFormat, string> = {
 };
 
 export interface NoteDraft {
-  kind: "flashcards" | "quiz-review" | "revision" | "concepts" | "related";
+  kind: "flashcards" | "quiz-review" | "revision" | "concepts" | "related" | "stub";
   title: string; // suggested file name (the user can change it in the preview)
   content: string;
 }

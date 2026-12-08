@@ -62,7 +62,7 @@ describe("StudyView", () => {
     const { view, el } = setup();
     await view.onOpen();
     await flush();
-    expect(el.querySelectorAll(".seshat-tab").length).toBe(7);
+    expect(el.querySelectorAll(".seshat-tab").length).toBe(8);
     expect(el.textContent).toContain("New quiz");
     expect(el.textContent).toContain("Open note: Memory");
     expect(el.textContent).toContain("Sends the text of the open note to gemini · gem. Never the whole vault.");
