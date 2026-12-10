@@ -249,7 +249,33 @@ export class StudyView extends ItemView {
     }
   }
 
+  /** True on the main Seshat Study page: the Quiz tab's start screen. Everything else gets a back arrow. */
+  isMainPage(): boolean {
+    return this.tab === "quiz" && this.screen === "home";
+  }
+
+  /** Back arrow in the header (created on first use, shown on every page except the main one). */
+  private updateBack() {
+    const header = this.contentEl.querySelector<HTMLElement>(".seshat-header");
+    if (!header) return;
+    let btn = header.querySelector<HTMLButtonElement>(".seshat-back");
+    if (!btn) {
+      btn = header.createEl("button", { cls: "clickable-icon seshat-back", attr: { "aria-label": "Back to Seshat Study" } });
+      setIcon(btn, "arrow-left");
+      btn.addEventListener("click", () => this.goBack());
+      header.insertBefore(btn, header.firstChild);
+    }
+    btn.toggleClass("is-hidden", this.isMainPage());
+  }
+
+  /** Same path as clicking the Quiz tab: leaves the current page for the main one. */
+  goBack() {
+    if (this.busy || this.isMainPage()) return;
+    this.showHome("quiz");
+  }
+
   private renderTabs() {
+    this.updateBack();
     this.tabsEl.empty();
     const tabs: [Tab, string][] = [["quiz", "Quiz"], ["cards", "Flashcards"], ["review", "Review"], ["exams", "Exams"], ["notes", "Notes"], ["connect", "Connect"], ["plan", "Plan"], ["progress", "Progress"]];
     for (const [id, label] of tabs) {

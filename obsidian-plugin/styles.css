@@ -449,3 +449,9 @@
 .seshat-picker-text { min-width: 0; }
 .seshat-picker-name { font-weight: var(--font-semibold); overflow-wrap: anywhere; }
 .seshat-picker-actions { display: flex; justify-content: flex-end; gap: var(--size-4-2); margin-top: var(--size-4-3); }
+
+/* Back arrow in the Seshat Study header (shown on every page except the main one) */
+.seshat-study .seshat-header { justify-content: flex-start; gap: var(--size-2-2); }
+.seshat-study .seshat-header .seshat-actions { margin-left: auto; }
+.seshat-back { flex: 0 0 auto; }
+.seshat-back.is-hidden { display: none; }
