@@ -1,9 +1,12 @@
-import { Notice, Plugin, TAbstractFile, TFile, WorkspaceLeaf } from "obsidian";
+import { Notice, Plugin, TAbstractFile, TFile, WorkspaceLeaf, addIcon } from "obsidian";
+import { ICON_SESHAT, ICON_Y1, registerSeshatIcons } from "./components/icons";
 import { ApiError, SeshatApi, errorMessage } from "./api/client";
 import { SelectionAction, clip, selectionPrompt } from "./components/chat";
 import { confirmAction } from "./components/ConfirmModal";
 import { Debouncer } from "./vault/debounce";
 import { getVaultPath } from "./vault/vaultPath";
+import { EngineLauncher } from "./vault/engineProcess";
+import { setupEngineUi } from "./components/engineUi";
 import { ChatView, VIEW_TYPE_SESHAT } from "./views/ChatView";
 import { SearchModal } from "./views/SearchModal";
 import { StudyView, VIEW_TYPE_STUDY } from "./views/StudyView";
@@ -18,16 +21,24 @@ export default class SeshatPlugin extends Plugin {
   settings: PluginSettings = { ...DEFAULT_PLUGIN_SETTINGS };
   api!: SeshatApi;
   private tab!: SeshatSettingTab;
+  engine!: EngineLauncher;
   private autoSync = new Debouncer(() => void this.runAutoSync(), 5000);
 
   async onload() {
     await this.loadSettings();
     this.api = new SeshatApi(() => this.settings);
+    this.engine = new EngineLauncher(
+      () => this.settings,
+      () => this.api.health().then(() => true, () => false)
+    );
+    setupEngineUi(this);
+
+    registerSeshatIcons(addIcon);
 
     this.registerView(VIEW_TYPE_SESHAT, (leaf) => new ChatView(leaf, this));
     this.registerView(VIEW_TYPE_STUDY, (leaf) => new StudyView(leaf, this));
-    this.addRibbonIcon("book-open", "Open Seshat", () => void this.activateView());
-    this.addRibbonIcon("graduation-cap", "Seshat study: quizzes and flashcards", () => void this.openStudy());
+    this.addRibbonIcon(ICON_Y1, "Open Seshat", () => void this.activateView());
+    this.addRibbonIcon(ICON_SESHAT, "Seshat study: quizzes and flashcards", () => void this.openStudy());
     this.addCommand({
       id: "ask-seshat",
       name: "Ask Seshat",
@@ -104,6 +115,7 @@ export default class SeshatPlugin extends Plugin {
 
   onunload() {
     this.autoSync.cancel();
+    this.engine?.dispose();
   }
 
   vaultPath(): string | null {

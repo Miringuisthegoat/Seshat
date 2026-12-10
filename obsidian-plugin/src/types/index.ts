@@ -7,6 +7,9 @@ export interface PluginSettings {
   noteFolder: string; // where Seshat saves new notes (vault-relative; created on first save)
   cardFormat: CardFormat; // how flashcard decks are written into a note
   cardTag: string; // tag put on saved flashcard notes (empty = none)
+  engineProjectPath: string; // folder that contains engine\.venv (empty = ~/Projects/Seshat)
+  autoStartEngine: boolean; // start the engine when Obsidian opens
+  stopEngineOnExit: boolean; // stop an engine that Obsidian started when Obsidian closes
 }
 
 export type CardFormat = "inline" | "callout";
@@ -18,6 +21,9 @@ export const DEFAULT_PLUGIN_SETTINGS: PluginSettings = {
   noteFolder: "Seshat",
   cardFormat: "inline",
   cardTag: "flashcards",
+  engineProjectPath: "",
+  autoStartEngine: false,
+  stopEngineOnExit: true,
 };
 
 /** Mirrors engine/app/models/settings.py (AppSettings). No secrets live here. */

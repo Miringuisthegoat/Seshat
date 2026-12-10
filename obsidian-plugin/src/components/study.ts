@@ -1,12 +1,14 @@
 import type { AnswerMode, CardsRequest, Difficulty, FlashCard, QuestionType, QuizAnswerResult, QuizQuestion, QuizRequest, QuizSessionView, Rating, StudySourceBody, StudyProgress, Verdict } from "../types";
 import { MAX_NOTE_CHARS, MAX_SELECTION_CHARS, clip } from "./chat";
 import { splitList } from "./search";
+import { MAX_PICKED_NOTES } from "./notePicker";
 
 // ---------------------------------------------------------------- what to study
-export type SourceKind = "note" | "selection" | "topic" | "folder" | "course" | "tag";
+export type SourceKind = "note" | "notes" | "selection" | "topic" | "folder" | "course" | "tag";
 
 export const SOURCE_LABELS: Record<SourceKind, string> = {
   note: "The open note",
+  notes: "Specific notes I choose",
   selection: "Selected text",
   topic: "A topic (search my vault)",
   folder: "The open note's folder",
@@ -20,6 +22,7 @@ export interface SourceInputs {
   activeContent: string | null;
   selection: string | null;
   mode: AnswerMode;
+  paths?: string[]; // notes picked for the "notes" source
 }
 
 /** Turns the setup form into the engine's source fields. `problem` says why it cannot be used yet. */
@@ -33,6 +36,12 @@ export function buildSource(kind: SourceKind, i: SourceInputs): { source: StudyS
     case "selection":
       if (!i.selection || !i.selection.trim()) return { source: base, problem: "Select some text in a note first." };
       return { source: { ...base, selected_text: clip(i.selection, MAX_SELECTION_CHARS), ...(i.activePath ? { selected_note_path: i.activePath } : {}) }, problem: null };
+    case "notes": {
+      const paths = [...new Set((i.paths ?? []).map((p) => p.replace(/\\/g, "/")))];
+      if (!paths.length) return { source: base, problem: "Choose at least one note to be tested on." };
+      if (paths.length > MAX_PICKED_NOTES) return { source: base, problem: `Choose at most ${MAX_PICKED_NOTES} notes at once. For more, study a folder or a course.` };
+      return { source: { ...base, folders: paths }, problem: null };
+    }
     case "topic":
       return i.topic.trim() ? { source: { ...base, topic: i.topic.trim() }, problem: null } : { source: base, problem: "Type a topic, for example: page replacement." };
     case "folder": {
@@ -75,6 +84,7 @@ export function buildCardsRequest(source: StudySourceBody, n: number): CardsRequ
 export function privacyLine(kind: SourceKind, provider: string, model: string): string {
   const what: Record<SourceKind, string> = {
     note: "the text of the open note",
+    notes: "a spread of passages from the notes you chose",
     selection: "your selected text",
     topic: "a few passages from your notes that match the topic",
     folder: "a spread of passages from that folder",

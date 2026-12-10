@@ -3,6 +3,7 @@ import type SeshatPlugin from "../main";
 import { ApiError, errorMessage } from "../api/client";
 import { confirmAction } from "../components/ConfirmModal";
 import { defaultTokenPath } from "../api/token";
+import { renderEngineSection } from "../components/engineUi";
 import type { EmbeddingStatus, EngineSettings, ProviderId, ProviderInfo, ProviderModel } from "../types";
 
 const LOOPBACK = /^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?\/?$/;
@@ -26,6 +27,7 @@ export class SeshatSettingTab extends PluginSettingTab {
     window.clearInterval(this.pollTimer);
     const el = this.containerEl;
     el.empty();
+    await renderEngineSection(el, this.plugin, () => void this.display());
     this.renderConnection(el);
 
     let providers: ProviderInfo[];

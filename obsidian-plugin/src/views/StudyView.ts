@@ -1,4 +1,5 @@
 import { ItemView, MarkdownRenderer, Notice, TFile, WorkspaceLeaf, setIcon } from "obsidian";
+import { ICON_SESHAT } from "../components/icons";
 import type SeshatPlugin from "../main";
 import { ApiError, errorMessage } from "../api/client";
 import { answerModeLabel, errorNeedsSettings, formatWait, quotaState } from "../components/chat";
@@ -11,6 +12,8 @@ import { PlannerPanel } from "../components/PlannerPanel";
 import { ReviewPanel } from "../components/ReviewPanel";
 import { buildDeckNote, buildQuizReviewNote, today } from "../components/noteExport";
 import { LatestGate, linkTarget, noteName } from "../components/search";
+import { dropMissing, fileLabel, isPickable, pickedSummary } from "../components/notePicker";
+import { NotePickerModal } from "./NotePickerModal";
 import {
   AnswerInput, COUNT_CHOICES, CARD_COUNT_CHOICES, DEFAULT_TYPES, DIFFICULTY_LABELS, FlashQueue, QUESTION_TYPE_LABELS, QuizRun, RATING_KEYS, RATING_LABELS,
   SOURCE_LABELS, SourceKind, answerPayload, buildCardsRequest, buildQuizRequest, buildSource, canSubmit, inputFor, percent, privacyLine, progressHeadline,
@@ -42,6 +45,7 @@ export class StudyView extends ItemView {
   private quizKind: SourceKind = "note";
   private cardsKind: SourceKind = "note";
   private topic = "";
+  private pickedNotes: string[] = [];
   private count = 5;
   private cardCount = 10;
   private types = new Set<QuestionType>(DEFAULT_TYPES);
@@ -78,7 +82,7 @@ export class StudyView extends ItemView {
     return "Seshat Study";
   }
   getIcon() {
-    return "graduation-cap";
+    return ICON_SESHAT;
   }
 
   async onOpen() {
@@ -87,7 +91,9 @@ export class StudyView extends ItemView {
     root.addClass("seshat-study");
     root.tabIndex = 0;
     const header = root.createDiv("seshat-header");
-    header.createDiv({ cls: "seshat-title", text: "Seshat Study" });
+    const brand = header.createDiv("seshat-brand");
+    setIcon(brand.createSpan("seshat-brand-icon"), ICON_SESHAT);
+    brand.createDiv({ cls: "seshat-title", text: "Seshat Study" });
     const actions = header.createDiv("seshat-actions");
     this.iconButton(actions, "settings", "Seshat settings", () => this.plugin.openSettings());
     this.tabsEl = root.createDiv("seshat-tabs");
@@ -335,7 +341,7 @@ export class StudyView extends ItemView {
 
   // -------------------------------------------------------------- setup forms
   private sourceKinds(): SourceKind[] {
-    const kinds: SourceKind[] = ["note", "topic", "folder", "course", "tag"];
+    const kinds: SourceKind[] = ["note", "notes", "topic", "folder", "course", "tag"];
     return this.selection ? ["selection", ...kinds] : kinds;
   }
 
@@ -354,6 +360,36 @@ export class StudyView extends ItemView {
         const inp = detail.createEl("input", { type: "text", cls: "seshat-form-input", attr: { placeholder } });
         inp.value = this.topic;
         inp.addEventListener("input", () => (this.topic = inp.value));
+      } else if (k === "notes") {
+        const box = detail.createDiv("seshat-picked");
+        const list = box.createDiv("seshat-picked-list");
+        const drawList = () => {
+          list.empty();
+          if (!this.pickedNotes.length) {
+            list.createDiv({ cls: "seshat-hint", text: pickedSummary([]) });
+            return;
+          }
+          for (const p of this.pickedNotes) {
+            const chip = list.createDiv("seshat-picked-chip");
+            chip.createSpan({ text: fileLabel(p), attr: { title: p } });
+            const x = chip.createEl("button", { cls: "seshat-picked-remove", text: "\u00d7", attr: { "aria-label": `Remove ${fileLabel(p)}` } });
+            x.addEventListener("click", () => {
+              this.pickedNotes = this.pickedNotes.filter((q) => q !== p);
+              drawList();
+            });
+          }
+        };
+        const choose = box.createEl("button", { text: "Choose notes\u2026" });
+        box.insertBefore(choose, list);
+        choose.addEventListener("click", () => {
+          const all = this.app.vault.getFiles().map((f) => f.path).filter(isPickable);
+          this.pickedNotes = dropMissing(this.pickedNotes, all);
+          new NotePickerModal(this.app, all, this.pickedNotes, (paths) => {
+            this.pickedNotes = paths;
+            drawList();
+          }).open();
+        });
+        drawList();
       } else if (k === "note") {
         detail.createDiv({ cls: "seshat-hint", text: this.activePath ? `Open note: ${noteName(this.activePath)}` : "No Markdown note is open." });
       } else if (k === "selection") {
@@ -521,7 +557,7 @@ export class StudyView extends ItemView {
 
   // ------------------------------------------------------------------ quiz flow
   sourceFor(kind: SourceKind) {
-    return buildSource(kind, { topic: this.topic, activePath: this.activePath, activeContent: this.activeContent, selection: this.selection, mode: this.mode ?? "vault_only" });
+    return buildSource(kind, { topic: this.topic, activePath: this.activePath, activeContent: this.activeContent, selection: this.selection, mode: this.mode ?? "vault_only", paths: this.pickedNotes });
   }
 
   private async startQuiz() {

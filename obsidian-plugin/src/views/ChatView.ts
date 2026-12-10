@@ -1,4 +1,5 @@
 import { ItemView, MarkdownRenderer, Notice, TFile, WorkspaceLeaf, setIcon } from "obsidian";
+import { ICON_Y2 } from "../components/icons";
 import type SeshatPlugin from "../main";
 import { ApiError, errorMessage } from "../api/client";
 import { MAX_NOTE_CHARS, MAX_SELECTION_CHARS, ScopeKind, answerModeLabel, buildScope, clip, errorNeedsSettings, formatWait, linkMarkers, quotaState, sendSummary } from "../components/chat";
@@ -80,7 +81,7 @@ export class ChatView extends ItemView {
     return this.engine?.app_name ?? "Seshat";
   }
   getIcon() {
-    return "book-open";
+    return ICON_Y2;
   }
 
   async onOpen() {
@@ -89,7 +90,9 @@ export class ChatView extends ItemView {
     root.addClass("seshat-view");
 
     const header = root.createDiv("seshat-header");
-    this.titleTextEl = header.createDiv({ cls: "seshat-title", text: "Seshat" });
+    const brand = header.createDiv("seshat-brand");
+    setIcon(brand.createSpan("seshat-brand-icon"), ICON_Y2);
+    this.titleTextEl = brand.createDiv({ cls: "seshat-title", text: "Seshat" });
     const actions = header.createDiv("seshat-actions");
     this.iconButton(actions, "square-pen", "New conversation", () => this.newConversation());
     this.iconButton(actions, "history", "Conversation history", () => void this.toggleHistory());

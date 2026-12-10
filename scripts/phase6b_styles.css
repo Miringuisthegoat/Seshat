@@ -1,0 +1,5 @@
+/* Phase 6b: engine on/off */
+.seshat-engine-status { cursor: pointer; }
+.seshat-engine-status:hover { color: var(--text-normal); }
+.seshat-engine-status.is-on { color: var(--text-success, var(--text-normal)); }
+.seshat-engine-error { white-space: pre-wrap; overflow-wrap: anywhere; font-size: var(--font-ui-smaller); }

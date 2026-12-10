@@ -1,0 +1,15 @@
+/* Phase 6c: choose specific notes */
+.seshat-picked { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: var(--size-4-2); align-items: flex-start; }
+.seshat-picked-list { display: flex; flex-wrap: wrap; gap: var(--size-2-2); }
+.seshat-picked-chip { display: inline-flex; align-items: center; gap: var(--size-2-2); max-width: 100%; padding: 0 var(--size-4-2); border: 1px solid var(--background-modifier-border); border-radius: var(--radius-m); background: var(--background-secondary); font-size: var(--font-ui-small); }
+.seshat-picked-chip > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.seshat-picked-remove { padding: 0 var(--size-2-2); background: transparent; box-shadow: none; color: var(--text-muted); }
+.seshat-picked-remove:hover { color: var(--text-normal); }
+.seshat-picker-count { margin-bottom: var(--size-4-2); }
+.seshat-picker-list { max-height: 50vh; overflow-y: auto; display: flex; flex-direction: column; border: 1px solid var(--background-modifier-border); border-radius: var(--radius-m); margin-bottom: var(--size-4-2); }
+.seshat-picker-row { display: flex; align-items: flex-start; gap: var(--size-4-2); padding: var(--size-4-2) var(--size-4-3); cursor: pointer; }
+.seshat-picker-row:hover { background: var(--background-modifier-hover); }
+.seshat-picker-row input { margin-top: var(--size-2-2); }
+.seshat-picker-text { min-width: 0; }
+.seshat-picker-name { font-weight: var(--font-semibold); overflow-wrap: anywhere; }
+.seshat-picker-actions { display: flex; justify-content: flex-end; gap: var(--size-4-2); margin-top: var(--size-4-3); }
