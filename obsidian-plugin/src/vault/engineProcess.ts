@@ -1,3 +1,4 @@
+import { engineDataDir, setupScript, stopScript } from "./osText";
 import { execFile as nodeExecFile, spawn as nodeSpawn } from "child_process";
 import type { ChildProcess } from "child_process";
 import { existsSync, readFileSync, unlinkSync } from "fs";
@@ -46,7 +47,7 @@ export function defaultProjectPath(): string {
 }
 
 export function defaultDataDir(): string {
-  return process.env.LOCALAPPDATA ? join(process.env.LOCALAPPDATA, "Seshat") : join(homedir(), ".seshat");
+  return engineDataDir();
 }
 
 export function portFromUrl(url: string): number | null {
@@ -152,7 +153,7 @@ export class EngineLauncher {
     const project = this.projectPath();
     const python = pythonPath(project, this.deps.platform);
     if (!this.deps.exists(python)) {
-      return this.fail(`Engine environment not found: ${python}. Set the Seshat project folder in settings, or run scripts\\setup_windows.bat first.`);
+      return this.fail(`Engine environment not found: ${python}. Set the Seshat project folder in settings, or run ${setupScript(this.deps.platform)} first.`);
     }
     const cwd = join(project, "engine");
     const env: NodeJS.ProcessEnv = { ...process.env };
@@ -300,7 +301,7 @@ export class EngineLauncher {
   /** Stops an engine that was started elsewhere (terminal or an earlier Obsidian session). */
   private async stopByPidFile(): Promise<ActionResult> {
     const raw = (this.deps.readText(this.pidFile()) ?? "").trim();
-    if (!/^\d{1,9}$/.test(raw)) return { ok: false, message: "Could not find the engine's process id. Close the engine window, or run scripts\\stop_engine.bat." };
+    if (!/^\d{1,9}$/.test(raw)) return { ok: false, message: "Could not find the engine's process id. Close the engine window, or run " + stopScript(this.deps.platform) + "." };
     const pid = String(Number(raw));
     if (this.deps.platform === "win32") {
       const probe = await this.run("tasklist", ["/FI", `PID eq ${pid}`, "/FO", "CSV", "/NH"]);

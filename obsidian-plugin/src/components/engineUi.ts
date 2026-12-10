@@ -2,6 +2,7 @@ import { Notice, Setting } from "obsidian";
 import type SeshatPlugin from "../main";
 import type { EngineLauncher, EngineState } from "../vault/engineProcess";
 import { defaultProjectPath } from "../vault/engineProcess";
+import { setupScript, venvPath } from "../vault/osText";
 
 /** What the plugin offers the UI helpers: a launcher and a way to refresh open views. */
 export interface EngineHost {
@@ -108,7 +109,7 @@ export async function renderEngineSection(el: HTMLElement, plugin: SeshatPlugin,
     .setDesc(
       eng.envFound()
         ? "Engine environment found."
-        : "Engine environment not found here. Point this at the folder that contains engine\\.venv (after running scripts\\setup_windows.bat)."
+        : "Engine environment not found here. Point this at the folder that contains " + venvPath() + " (after running " + setupScript() + ")."
     )
     .addText((t) =>
       t

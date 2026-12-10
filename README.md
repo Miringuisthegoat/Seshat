@@ -29,6 +29,10 @@ Designed to run on a modest laptop (8 GB RAM, CPU only). No local language model
 - **Seshat Study** tab: Quiz, Flashcards, Review (spaced repetition), Exams (timed mock papers with marking),
   Notes (revision notes, key concepts, related notes), Connect (link suggestions and gaps), Plan (weekly study
   planner) and Progress (accuracy and revision analytics).
+- **Engine on/off in Obsidian**: start and stop the engine from settings, the status bar or the Command Palette
+  (optional auto-start, off by default), instead of using a terminal.
+- **Choose your notes**: Quiz, Flashcards, Exams and Notes can study from specific notes you pick, as well as the open
+  note, a topic, folder, course or tag.
 - **Safe by design**: Seshat only writes notes after you approve a preview, never overwrites an existing note, and
   edits existing notes only by adding links.
 - **Billing guard**: free-only mode is on by default. DeepSeek is always treated as paid; nothing paid happens
@@ -108,7 +112,9 @@ bash scripts/diagnostics.sh      # versions, disk space, engine health (prints n
 
 **Linux notes**
 
-- App data is stored in `~/.seshat` (override with `SESHAT_DATA_DIR`). On Windows it is `%LOCALAPPDATA%\Seshat`.
+- App data is stored in `~/.seshat`. On Windows it is `%LOCALAPPDATA%\Seshat`. `SESHAT_DATA_DIR` overrides both, but
+  the plugin only sees it if Obsidian itself is started from a shell that has it set (apps launched from the desktop
+  menu usually do not inherit it). Leave it unset unless you need it.
 - API keys are stored with the desktop keyring (Secret Service: GNOME Keyring or KWallet) through Python `keyring`.
   If your system has none (minimal or headless setups), saving a key in the settings will fail. Use environment
   variables instead, set before starting the engine:

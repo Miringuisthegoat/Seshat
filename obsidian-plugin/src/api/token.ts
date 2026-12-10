@@ -1,11 +1,10 @@
 import { readFileSync } from "fs";
-import { homedir } from "os";
 import { join } from "path";
+import { engineDataDir } from "../vault/osText";
 
 /** Default token location, matching the engine: %LOCALAPPDATA%\Seshat\token.txt */
 export function defaultTokenPath(): string {
-  const base = process.env.LOCALAPPDATA ? join(process.env.LOCALAPPDATA, "Seshat") : join(homedir(), ".seshat");
-  return join(base, "token.txt");
+  return join(engineDataDir(), "token.txt");
 }
 
 export function readToken(path?: string): string | null {

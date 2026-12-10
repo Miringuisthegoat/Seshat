@@ -4,6 +4,7 @@ import { ApiError, errorMessage } from "../api/client";
 import { confirmAction } from "../components/ConfirmModal";
 import { defaultTokenPath } from "../api/token";
 import { renderEngineSection } from "../components/engineUi";
+import { keyStoreName, setupScript } from "../vault/osText";
 import type { EmbeddingStatus, EngineSettings, ProviderId, ProviderInfo, ProviderModel } from "../types";
 
 const LOOPBACK = /^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?\/?$/;
@@ -212,11 +213,11 @@ export class SeshatSettingTab extends PluginSettingTab {
 
   private renderKeys(el: HTMLElement, providers: ProviderInfo[]) {
     new Setting(el).setName("API keys").setHeading();
-    el.createEl("p", { cls: "seshat-hint", text: "Keys are stored in Windows Credential Manager by the engine. They are never saved in Obsidian or in your vault." });
+    el.createEl("p", { cls: "seshat-hint", text: `Keys are stored in ${keyStoreName()} by the engine. They are never saved in Obsidian or in your vault.` });
     providers.forEach((p) => {
       let value = "";
       const desc =
-        p.key_source === "keyring" ? "Key stored in Windows Credential Manager." : p.key_source === "env" ? "Using an environment variable." : "No key set.";
+        p.key_source === "keyring" ? `Key stored in ${keyStoreName()}.` : p.key_source === "env" ? "Using an environment variable." : "No key set.";
       const s = new Setting(el).setName(`${p.label} key`).setDesc(desc);
       s.addText((t) => {
         t.inputEl.type = "password";
@@ -387,7 +388,7 @@ export class SeshatSettingTab extends PluginSettingTab {
     new Setting(el).setName("Semantic search").setHeading();
     el.createEl("p", { cls: "seshat-hint", text: "Finds notes by meaning, not only keywords. Runs on your CPU; your notes are never sent anywhere to be embedded." });
     const desc = !emb.library_available
-      ? "FastEmbed is not installed in the engine. Run scripts\\setup_windows.bat and restart the engine."
+      ? `FastEmbed is not installed in the engine. Run ${setupScript()} and restart the engine.`
       : emb.state === "downloading"
         ? "Downloading… this can take a few minutes."
         : emb.installed
@@ -452,7 +453,7 @@ export class SeshatSettingTab extends PluginSettingTab {
       "Only your question and the few passages needed to answer it are sent to the cloud provider you approve.",
       "Your whole vault is never uploaded.",
       "Semantic search runs on your CPU. The model is downloaded once, only when you click Download model.",
-      "API keys live in Windows Credential Manager and are never written to your notes or Obsidian settings.",
+      `API keys live in ${keyStoreName()} and are never written to your notes or Obsidian settings.`,
       "Notes are never modified without a preview and your approval.",
     ].forEach((t) => ul.createEl("li", { text: t }));
   }
