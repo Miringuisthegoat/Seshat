@@ -25,6 +25,8 @@ Designed to run on a modest laptop (8 GB RAM, CPU only). No local language model
 
 - **Chat** in the right sidebar: streaming answers, clickable citations, conversation history, *Vault-only* mode
   (answers only from your notes and says so when they don't cover something) or *Extended knowledge* mode.
+- **PDFs**: text-based PDFs are indexed page by page; ask about the open PDF and citations open the page.
+  Scanned PDFs are not supported (no OCR).
 - **Scopes**: whole vault, open note, folder, course or tag. Selected text is sent as temporary context and never indexed.
 - **Seshat Study** tab: Quiz, Flashcards, Review (spaced repetition), Exams (timed mock papers with marking),
   Notes (revision notes, key concepts, related notes), Connect (link suggestions and gaps), Plan (weekly study
@@ -45,6 +47,7 @@ Designed to run on a modest laptop (8 GB RAM, CPU only). No local language model
 - Node.js 18 or newer (only to build the plugin).
 - About 3 GB of free disk space to install. The optional embedding model is about 65 MB and is only downloaded
   when you click **Download model** in Seshat settings.
+- PDF reading uses PyMuPDF (AGPL-3.0 or commercial licence), installed by the setup script.
 - An API key for Gemini and/or DeepSeek (see [Providers](#providers-and-api-keys)).
 
 ---
@@ -128,6 +131,39 @@ bash scripts/diagnostics.sh      # versions, disk space, engine health (prints n
 
 ---
 
+## Updating
+
+Seshat does not update itself. To hear about new versions, open the GitHub repository and choose
+**Watch, Custom, Releases**. What changed is listed in [CHANGELOG.md](CHANGELOG.md).
+
+Install with `git clone https://github.com/Miringuisthegoat/Seshat.git` so that updating is one command.
+
+```powershell
+# Windows, first time (the vault path is then remembered)
+powershell -ExecutionPolicy Bypass -File scripts\update.ps1 -VaultPath "C:\path\to\YourVault"
+# Windows, later
+powershell -ExecutionPolicy Bypass -File scripts\update.ps1
+```
+
+```bash
+# Linux
+bash scripts/update.sh "$HOME/Documents/MyVault"   # later: bash scripts/update.sh
+```
+
+Then start the engine, reload Obsidian and click **Sync index**. Update the engine and the plugin together,
+which the script does. Your notes, settings, API keys, index and study data are kept.
+
+**Coming from 0.1.0:** that version has no update script, so run these once first:
+
+```
+git checkout -- engine/seshat_engine.egg-info
+git pull
+```
+
+**Downloaded as a ZIP:** extract the new ZIP over your Seshat folder, then run the same update script.
+
+---
+
 ## Connect Obsidian
 
 1. In Obsidian choose **Open folder as vault** and select your vault (or `test-vault` first, to try it safely).
@@ -165,7 +201,9 @@ approval, and is never used after part of an answer has streamed.
 3. Optional semantic search: **Settings, Seshat, Semantic search, Download model**, then turn on
    **Use semantic search**. Without it, Seshat uses keyword search only.
 
-Only new, changed, renamed and deleted notes are processed after the first run.
+Only new, changed, renamed and deleted files are processed after the first run.
+
+PDFs up to 50 MB and 1500 pages are indexed. Scanned, password-protected and damaged PDFs are skipped.
 
 ## Ask questions
 
@@ -175,6 +213,9 @@ to the exact note and heading. Controls above the input:
 - **Vault-only / Extended knowledge**: where answers may come from.
 - **Scope**: whole vault, open note's folder, open note, a course or a tag.
 - **Open note**: include the open note as extra context.
+
+- **Open PDF**: with a PDF open, Seshat uses passages from it. Name a page ("what is on page 4?") to focus.
+  A summary of a long PDF uses only some passages.
 
 Select text in a note, right-click, **Seshat: explain selection** (or run **Explain selected text**).
 **Summarise current note** is in the Command Palette.
@@ -229,6 +270,9 @@ cd obsidian-plugin && npm test
 |---------|-----------|
 | "The engine is not reachable" | Start it (`scripts\start_engine.bat` or `bash scripts/start_engine.sh`), then reopen the tab. Run the diagnostics script to check the port. |
 | Plugin looks old after rebuilding | `npm run build` does not update your vault. Run the install script again, then reload the plugin. |
+| `pymupdf` fails to install (timeout) | Check your connection, then run `engine\.venv\Scripts\python -m pip install --default-timeout=120 --retries 10 -e "engine[dev]"` (Linux: `engine/.venv/bin/python`). |
+| A PDF is not found in answers | Click **Sync index**. A scanned or password-protected PDF cannot be read. |
+| Update stops at `git pull` | You have local changes. Run `git status`, then commit or set them aside. |
 | Port 8765 in use | Set `SESHAT_PORT` before starting the engine, and change the port in Seshat settings to match. |
 | Saving an API key fails on Linux | No keyring service is available. Use the `SESHAT_*_API_KEY` environment variables. |
 | Provider says rate limit or quota | Wait for the countdown, pick another model, or configure an approved fallback provider. |

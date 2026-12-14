@@ -14,6 +14,7 @@ import { buildDeckNote, buildQuizReviewNote, today } from "../components/noteExp
 import { LatestGate, linkTarget, noteName } from "../components/search";
 import { dropMissing, fileLabel, isPickable, pickedSummary } from "../components/notePicker";
 import { NotePickerModal } from "./NotePickerModal";
+import { isPdfPath, isReadable } from "../vault/readable";
 import {
   AnswerInput, COUNT_CHOICES, CARD_COUNT_CHOICES, DEFAULT_TYPES, DIFFICULTY_LABELS, FlashQueue, QUESTION_TYPE_LABELS, QuizRun, RATING_KEYS, RATING_LABELS,
   SOURCE_LABELS, SourceKind, answerPayload, buildCardsRequest, buildQuizRequest, buildSource, canSubmit, inputFor, percent, privacyLine, progressHeadline,
@@ -169,8 +170,13 @@ export class StudyView extends ItemView {
     return this.bodyEl;
   }
 
+  /** An open PDF sends passages, not its text; say so in the privacy line. */
+  private sentKind(kind: SourceKind): SourceKind {
+    return kind === "note" && isPdfPath(this.activePath) ? "notes" : kind;
+  }
+
   privacyText(kind: SourceKind): string {
-    return this.engine ? privacyLine(kind, this.engine.active_provider, this.engine.model || "no model chosen") : "The engine is not reachable. Start it, then reopen this tab.";
+    return this.engine ? privacyLine(this.sentKind(kind), this.engine.active_provider, this.engine.model || "no model chosen") : "The engine is not reachable. Start it, then reopen this tab.";
   }
 
   /** Lets the Exams panel (which owns its own screens) ask for a redraw. */
@@ -201,10 +207,10 @@ export class StudyView extends ItemView {
 
   async refreshActive() {
     const f = this.app.workspace.getActiveFile();
-    if (f instanceof TFile && f.extension === "md") {
+    if (f instanceof TFile && isReadable(f)) {
       this.activePath = f.path;
       try {
-        this.activeContent = await this.app.vault.cachedRead(f);
+        this.activeContent = f.extension === "pdf" ? "" : await this.app.vault.cachedRead(f);
       } catch {
         this.activeContent = null;
       }
@@ -417,7 +423,7 @@ export class StudyView extends ItemView {
         });
         drawList();
       } else if (k === "note") {
-        detail.createDiv({ cls: "seshat-hint", text: this.activePath ? `Open note: ${noteName(this.activePath)}` : "No Markdown note is open." });
+        detail.createDiv({ cls: "seshat-hint", text: this.activePath ? `Open note: ${noteName(this.activePath)}` : "No note or PDF is open." });
       } else if (k === "selection") {
         const n = (this.selection ?? "").length;
         detail.createDiv({ cls: "seshat-hint", text: `Selected text (${n.toLocaleString()} characters). It is used once and never indexed.` });
@@ -446,7 +452,7 @@ export class StudyView extends ItemView {
 
   privacy(parent: HTMLElement, kind: () => SourceKind) {
     const el = parent.createDiv({ cls: "seshat-hint seshat-privacy-line" });
-    el.setText(this.engine ? privacyLine(kind(), this.engine.active_provider, this.engine.model || "no model chosen") : "The engine is not reachable. Start it, then reopen this tab.");
+    el.setText(this.engine ? privacyLine(this.sentKind(kind()), this.engine.active_provider, this.engine.model || "no model chosen") : "The engine is not reachable. Start it, then reopen this tab.");
     return el;
   }
 
@@ -609,7 +615,7 @@ export class StudyView extends ItemView {
   private async generate(title: string, kind: SourceKind, work: () => Promise<void>, retry: () => void) {
     this.busy = true;
     const my = this.gate.next();
-    this.showLoading(title, this.engine ? privacyLine(kind, this.engine.active_provider, this.engine.model || "no model chosen") : "Contacting the model…");
+    this.showLoading(title, this.engine ? privacyLine(this.sentKind(kind), this.engine.active_provider, this.engine.model || "no model chosen") : "Contacting the model…");
     try {
       await work();
     } catch (e) {

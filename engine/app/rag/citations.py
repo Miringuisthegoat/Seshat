@@ -16,6 +16,7 @@ from app.rag.context import ContextPackage, Passage
 
 _MARKER_RE = re.compile(r"\[(S\d+(?:\s*,\s*S\d+)*)\]")
 _HEADING_BAD = re.compile(r"[#^|\[\]]")
+_PDF_PAGE = re.compile(r"Page (\d+)")
 
 
 class IndexLike(Protocol):
@@ -72,6 +73,9 @@ def make_wikilink(path: str, heading: str = "") -> str:
     target = path.replace("\\", "/")
     if target.lower().endswith(".md"):
         target = target[:-3]
+    page = _PDF_PAGE.fullmatch(heading) if target.lower().endswith(".pdf") else None
+    if page:  # Obsidian's syntax for a PDF page
+        return f"[[{target}#page={page.group(1)}]]"
     clean_heading = re.sub(r"\s+", " ", _HEADING_BAD.sub("", heading)).strip()
     return f"[[{target}#{clean_heading}]]" if clean_heading else f"[[{target}]]"
 

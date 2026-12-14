@@ -1,6 +1,7 @@
 import type { AnswerMode, CardsRequest, Difficulty, FlashCard, QuestionType, QuizAnswerResult, QuizQuestion, QuizRequest, QuizSessionView, Rating, StudySourceBody, StudyProgress, Verdict } from "../types";
 import { MAX_NOTE_CHARS, MAX_SELECTION_CHARS, clip } from "./chat";
 import { splitList } from "./search";
+import { isPdfPath } from "../vault/readable";
 import { MAX_PICKED_NOTES } from "./notePicker";
 
 // ---------------------------------------------------------------- what to study
@@ -30,6 +31,8 @@ export function buildSource(kind: SourceKind, i: SourceInputs): { source: StudyS
   const base: StudySourceBody = { answer_mode: i.mode };
   switch (kind) {
     case "note":
+      // A PDF is studied from the engine's index, so only its path is sent.
+      if (i.activePath && isPdfPath(i.activePath)) return { source: { ...base, folders: [i.activePath] }, problem: null };
       if (!i.activePath || i.activeContent === null) return { source: base, problem: "Open a Markdown note first." };
       if (!i.activeContent.trim()) return { source: base, problem: "The open note is empty." };
       return { source: { ...base, note: { path: i.activePath, content: clip(i.activeContent, MAX_NOTE_CHARS) } }, problem: null };

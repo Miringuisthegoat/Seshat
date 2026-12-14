@@ -6,7 +6,7 @@ import os
 from dataclasses import dataclass
 from pathlib import Path
 
-DEFAULT_EXTENSIONS = (".md",)
+DEFAULT_EXTENSIONS = (".md", ".pdf")
 
 
 @dataclass(frozen=True)

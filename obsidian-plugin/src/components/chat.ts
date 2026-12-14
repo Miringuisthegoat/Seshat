@@ -1,5 +1,5 @@
 import type { AnswerMode, ChatCitation, ChatMeta } from "../types";
-import { cleanHeading, noteName, splitList } from "./search";
+import { anchor, noteName, splitList } from "./search";
 
 export const MAX_NOTE_CHARS = 300_000; // engine limit for current_note.content
 export const MAX_SELECTION_CHARS = 50_000; // engine limit for selected_text
@@ -41,7 +41,7 @@ export function buildScope(kind: ScopeKind, value: string, activePath: string | 
 
 /** Link target understood by Obsidian wikilinks (no .md), e.g. "Daystar/SIT 101/Virtual Memory#Page faults". */
 function wikiTarget(c: Pick<ChatCitation, "path" | "heading">): string {
-  const h = cleanHeading(c.heading);
+  const h = anchor(c.path, c.heading);
   return `${c.path.replace(/\.md$/i, "")}${h ? "#" + h : ""}`;
 }
 

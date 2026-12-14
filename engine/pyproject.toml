@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "seshat-engine"
-version = "0.1.0"
+version = "0.2.0"
 description = "Seshat local AI engine (FastAPI)"
 requires-python = ">=3.11"
 dependencies = [
@@ -16,6 +16,7 @@ dependencies = [
     "pyyaml>=6.0",
     "fastembed>=0.7",
     "lancedb>=0.20",
+    "pymupdf>=1.24",
 ]
 
 [project.optional-dependencies]

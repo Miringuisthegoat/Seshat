@@ -17,8 +17,11 @@ from app.providers.service import ProviderService
 from app.rag.citations import CitationResolver, safe_vault_file
 from app.rag.context import ContextBuilder, ContextPackage
 from app.rag.filters import Filters
+from app.indexing.pdf import is_pdf
+from app.rag.open_pdf import open_pdf_hits
 from app.rag.prompts import INSUFFICIENT_MESSAGE
 from app.rag.retriever import HybridRetriever, RetrievalResult
+from app.rag.sanitize import neutralize
 from app.security.redact import redact
 from app.storage.conversations import ConversationStore
 
@@ -72,6 +75,10 @@ class Prepared:
         return [{"sid": p.sid, "path": p.path, "heading": p.heading, "flagged": bool(p.flags)} for p in self.pkg.passages]
 
 
+def _attr_path(path: str) -> str:
+    return neutralize(path).replace("\n", " ")[:200]
+
+
 class ChatService:
     def __init__(self, get_settings: Callable[[], AppSettings], retriever: HybridRetriever,
                  store: ConversationStore, providers: ProviderService) -> None:
@@ -111,9 +118,19 @@ class ChatService:
             warnings.append("The vault index is empty. Run indexing in Seshat settings so answers can use your notes.")
         warnings.extend(n for n in res.notes if n)
 
-        builder = ContextBuilder(max_passages=s.retrieval_top_k, app_name=s.app_name)
+        pdf_hits, question = [], inp.message
+        if note and is_pdf(note.get("path", "")):
+            path = note["path"].replace("\\", "/")
+            pdf_hits, pdf_warnings = open_pdf_hits(mgr, self.retriever, path, inp.message, max(1, s.retrieval_top_k - 2))
+            warnings.extend(pdf_warnings)
+            note = None  # never the client's text: passages come from the index
+            if pdf_hits:
+                question = f"{inp.message}\n(The PDF I have open is: {_attr_path(path)})"
+
+        builder = ContextBuilder(max_passages=s.retrieval_top_k, app_name=s.app_name,
+                                 max_per_note=s.retrieval_top_k if pdf_hits else 3)
         pkg = builder.build(
-            inp.message, res.chunks, mode=mode, current_note=note, selected_text=inp.selected_text,  # type: ignore[arg-type]
+            question, [*pdf_hits, *res.chunks], mode=mode, current_note=note, selected_text=inp.selected_text,  # type: ignore[arg-type]
             history=[{"role": m["role"], "content": m["content"]} for m in history])
         return Prepared(inp, mode, pkg, res, inp.conversation_id, warnings,
                         {"folders": list(filters.folders), "tags": list(filters.tags), "courses": list(filters.courses)})

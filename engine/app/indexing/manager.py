@@ -10,6 +10,7 @@ from typing import Any, Callable, Optional
 
 from app.indexing.chunker import chunk_sections
 from app.indexing.markdown import parse_markdown
+from app.indexing.pdf import MAX_PDF_BYTES, PdfCancelled, PdfSkipped, is_pdf, parse_pdf
 from app.indexing.scanner import FileInfo, discover, hash_file
 from app.embeddings.service import EmbeddingService
 from app.models.settings import AppSettings
@@ -23,6 +24,10 @@ MAX_FILE_BYTES = 5 * 1024 * 1024
 def _is_generated(frontmatter: dict[str, Any]) -> bool:
     v = frontmatter.get("seshat_generated")
     return v is True or (isinstance(v, str) and v.strip().lower() == "true")
+def _size_limit(path: str) -> int:
+    return MAX_PDF_BYTES if is_pdf(path) else MAX_FILE_BYTES
+
+
 ACTIVE_STATES = ("scanning", "indexing", "embedding", "paused", "cancelling")
 RUNNING_STATES = ("scanning", "indexing", "embedding")
 
@@ -110,7 +115,7 @@ class IndexManager:
                 candidates.append(f)
             elif row["status"] in ("indexed", "skipped") and row["size"] == f.size and row["mtime_ns"] == f.mtime_ns:
                 plan.unchanged += 1
-            elif row["status"] == "indexed" and f.size <= MAX_FILE_BYTES and self._same_hash(f, row["content_hash"]):
+            elif row["status"] == "indexed" and f.size <= _size_limit(f.path) and self._same_hash(f, row["content_hash"]):
                 plan.touched.append(f)  # timestamp changed, content did not
                 plan.unchanged += 1
             else:
@@ -122,7 +127,7 @@ class IndexManager:
                 by_hash.setdefault(known[p]["content_hash"], []).append(p)
         renamed_old: set[str] = set()
         for f in sorted(candidates, key=lambda x: x.path):
-            if by_hash and f.size <= MAX_FILE_BYTES:
+            if by_hash and f.size <= _size_limit(f.path):
                 try:
                     h = hash_file(self.root / f.path)
                 except OSError:
@@ -239,6 +244,9 @@ class IndexManager:
                 with self._lock:
                     self._progress["current"] = f.path
                 self._index_one(f)
+                if self._cancel:  # stopped inside a large PDF
+                    result = "cancelled"
+                    break
                 with self._lock:
                     self._progress["done"] += 1
             if result == "completed":
@@ -304,8 +312,19 @@ class IndexManager:
     def _index_one(self, f: FileInfo) -> None:
         s = self._settings()
         try:
-            if f.size > MAX_FILE_BYTES:
-                self.db.mark_file(f, "skipped", "File larger than 5 MB")
+            if f.size > _size_limit(f.path):
+                self.db.mark_file(f, "skipped", f"File larger than {_size_limit(f.path) // (1024 * 1024)} MB")
+                return
+            if is_pdf(f.path):
+                try:
+                    parsed, data = parse_pdf(self.root / f.path, Path(f.path).stem, self._checkpoint)
+                except PdfSkipped as e:
+                    self.db.mark_file(f, "skipped", str(e))
+                    return
+                except PdfCancelled:
+                    return  # left as it was; the next sync picks it up
+                chunks = chunk_sections(parsed.sections, s.chunk_tokens, s.chunk_overlap)
+                self.db.replace_file(f, hashlib.sha256(data).hexdigest(), parsed, chunks)
                 return
             data = (self.root / f.path).read_bytes()
             parsed = parse_markdown(data.decode("utf-8", errors="replace"), Path(f.path).stem)

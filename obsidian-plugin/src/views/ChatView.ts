@@ -9,6 +9,8 @@ import { promptText } from "../components/PromptModal";
 import { LatestGate, linkTarget, noteName } from "../components/search";
 import type { AnswerMode, ChatCitation, ChatMeta, ChatRequest, ChatResult, ConversationSummary, EngineSettings, EngineStatus, IndexStatus, RelatedNote, StoredMessage } from "../types";
 
+import { isPdfPath, isReadable } from "../vault/readable";
+
 export const VIEW_TYPE_SESHAT = "seshat-chat-view";
 
 export interface AskOptions {
@@ -177,8 +179,8 @@ export class ChatView extends ItemView {
     if (e && !this.noteTouched) this.noteChk.checked = e.include_current_note;
     this.noteChk.disabled = !e;
     const file = this.app.workspace.getActiveFile();
-    this.noteLabelEl.setText(file && file.extension === "md" ? `Open note: ${file.basename}` : "Open note (none)");
-    this.noteLabelEl.setAttr("title", file ? file.path : "No Markdown note is open");
+    this.noteLabelEl.setText(file && isReadable(file) ? `Open ${file.extension === "pdf" ? "PDF" : "note"}: ${file.basename}` : "Open note (none)");
+    this.noteLabelEl.setAttr("title", file ? file.path : "No note or PDF is open");
     this.sendBtn.disabled = !this.busy && !this.status;
     this.sendBtn.setText(this.busy ? "Stop" : "Send");
     this.sendBtn.toggleClass("mod-warning", this.busy);
@@ -217,8 +219,10 @@ export class ChatView extends ItemView {
     this.lastSend = { question, opts };
 
     const active = this.app.workspace.getActiveFile();
-    const activePath = active instanceof TFile && active.extension === "md" ? active.path : null;
-    const { scope, problem } = opts.vaultWide ? buildScope("vault", "", activePath) : buildScope(this.scopeSel.value as ScopeKind, this.scopeInput.value, activePath);
+    const activePath = active instanceof TFile && isReadable(active) ? active.path : null;
+    // "Summarise current note" on a PDF must not pull in other notes.
+    const pdfOnly = !!opts.forceNote && isPdfPath(activePath);
+    const { scope, problem } = opts.vaultWide ? buildScope("vault", "", activePath) : buildScope(pdfOnly ? "note" : (this.scopeSel.value as ScopeKind), this.scopeInput.value, activePath);
     if (problem) return void new Notice(`Seshat: ${problem}`);
 
     const req: ChatRequest = { message: question, ...scope };
@@ -226,17 +230,23 @@ export class ChatView extends ItemView {
     req.answer_mode = opts.mode ?? this.currentMode();
     const wantNote = opts.forceNote ?? this.noteChk.checked;
     let noteSent = false;
+    let pdfSent = false;
     if (wantNote && activePath && active instanceof TFile) {
-      req.current_note = { path: activePath, content: clip(await this.app.vault.cachedRead(active), MAX_NOTE_CHARS) };
-      noteSent = true;
+      if (isPdfPath(activePath)) {
+        req.current_note = { path: activePath, content: "" }; // the engine uses its indexed passages
+        pdfSent = true;
+      } else {
+        req.current_note = { path: activePath, content: clip(await this.app.vault.cachedRead(active), MAX_NOTE_CHARS) };
+        noteSent = true;
+      }
     } else if (opts.forceNote) {
-      return void new Notice("Seshat: open a Markdown note first.");
+      return void new Notice("Seshat: open a note or PDF first.");
     }
     if (opts.selected?.trim()) req.selected_text = clip(opts.selected, MAX_SELECTION_CHARS);
 
     if (this.inputEl.value.trim() === question) this.inputEl.value = "";
     this.clearEmptyState();
-    this.addUserBubble(question, !!req.selected_text, noteSent);
+    this.addUserBubble(question, !!req.selected_text, noteSent, pdfSent);
     const bubble = this.addAssistantBubble();
     const ctrl = new AbortController();
     this.abort = ctrl;
@@ -410,13 +420,14 @@ export class ChatView extends ItemView {
     this.messagesEl.querySelector(".seshat-empty")?.remove();
   }
 
-  private addUserBubble(text: string, selected: boolean, note: boolean) {
+  private addUserBubble(text: string, selected: boolean, note: boolean, pdf = false) {
     const el = this.messagesEl.createDiv("seshat-msg is-user");
     el.createDiv({ cls: "seshat-msg-text", text });
-    if (selected || note) {
+    if (selected || note || pdf) {
       const chips = el.createDiv("seshat-chips");
       if (selected) chips.createSpan({ cls: "seshat-badge", text: "with selected text" });
       if (note) chips.createSpan({ cls: "seshat-badge", text: "with open note" });
+      if (pdf) chips.createSpan({ cls: "seshat-badge", text: "with open PDF" });
     }
     this.scrollToEnd();
   }

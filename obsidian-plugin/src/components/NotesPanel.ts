@@ -86,6 +86,7 @@ export class NotesPanel {
     if (!vp) return void new Notice("Seshat: could not find the vault folder.");
     const { source, problem } = this.host.sourceFor(this.what === "links" ? "note" : this.kind);
     if (problem) return void new Notice(`Seshat: ${problem}`);
+    if (this.what === "links" && !source.note) return void new Notice("Seshat: Related notes works with Markdown notes only.");
     this.forNote = this.host.activeNoteName() ?? "";
     this.screen = "loading";
     this.host.rerender();

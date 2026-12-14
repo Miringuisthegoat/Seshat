@@ -4,6 +4,7 @@ import { ApiError, SeshatApi, errorMessage } from "./api/client";
 import { SelectionAction, clip, selectionPrompt } from "./components/chat";
 import { confirmAction } from "./components/ConfirmModal";
 import { Debouncer } from "./vault/debounce";
+import { isReadable } from "./vault/readable";
 import { getVaultPath } from "./vault/vaultPath";
 import { EngineLauncher } from "./vault/engineProcess";
 import { setupEngineUi } from "./components/engineUi";
@@ -103,7 +104,7 @@ export default class SeshatPlugin extends Plugin {
     // Vault events fire for every file while Obsidian loads, so wait for the layout first.
     this.app.workspace.onLayoutReady(() => {
       const changed = (f: TAbstractFile) => {
-        if (f instanceof TFile && f.extension === "md") this.autoSync.trigger();
+        if (f instanceof TFile && isReadable(f)) this.autoSync.trigger();
       };
       this.registerEvent(this.app.vault.on("create", changed));
       this.registerEvent(this.app.vault.on("modify", changed));

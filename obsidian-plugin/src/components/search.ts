@@ -10,15 +10,21 @@ export function cleanHeading(h: string): string {
   return h.replace(/[#|^:[\]]/g, " ").replace(/\s+/g, " ").trim();
 }
 
+/** The part after "#": a heading, or Obsidian's page=N for a PDF passage labelled "Page N". */
+export function anchor(path: string, heading: string): string {
+  const page = /\.pdf$/i.test(path) ? /^Page (\d+)$/.exec(heading) : null;
+  return page ? `page=${page[1]}` : cleanHeading(heading);
+}
+
 /** Link target understood by workspace.openLinkText, e.g. "Daystar/SIT 101/Virtual Memory.md#Page faults". */
 export function linkTarget(path: string, heading: string): string {
-  const h = cleanHeading(heading);
+  const h = anchor(path, heading);
   return h ? `${path}#${h}` : path;
 }
 
 /** Wikilink text for display or copying, without the .md extension. */
 export function wikilink(path: string, heading: string): string {
-  const h = cleanHeading(heading);
+  const h = anchor(path, heading);
   return `[[${path.replace(/\.md$/i, "")}${h ? "#" + h : ""}]]`;
 }
 

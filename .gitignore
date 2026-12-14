@@ -6,6 +6,8 @@ node_modules/
 *.log
 .env
 token.txt
+.vault-path
+*.egg-info/
 obsidian-plugin/main.js
 test-vault/.obsidian/workspace*.json
 test-vault/.obsidian/plugins/
